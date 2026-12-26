@@ -53,7 +53,7 @@ export function pianoRoll(track,showDialog,{read,player,refreshLoop,togglePlay,c
     $('prTime').append(mark);
   }
   function transport(){
-    $('prPlay').textContent=player.playing?'停止':'再生';
+    $('prPlay').textContent=player.playing?'一時停止':'再生';
     $('prLoop').setAttribute('aria-pressed',String(player.loop));
     $('prLoop').textContent=player.loop?'反復 '+player.range.first+'–'+player.range.last:'ループ';
   }
@@ -85,7 +85,15 @@ export function pianoRoll(track,showDialog,{read,player,refreshLoop,togglePlay,c
   bar.onchange=()=>{
     view.scrollLeft=(bar.value-1)*4*X;
     select(null);
-    beat.value=(bar.value-1)*4;
+    const start=(bar.value-1)*4;
+    beat.value=start;
+    const local=notes.filter(e=>e.beat>=start&&e.beat<start+4)
+      .map(e=>rows.indexOf(e.note)).sort((a,b)=>a-b);
+    if(local.length){
+      const center=local[Math.floor(local.length/2)];
+      view.scrollTop=(center+1)*Y-view.clientHeight/2;
+      key.value=rows[center];
+    }
   };
   snap.onchange=()=>board.style.setProperty('--step',X/Math.min(8,+snap.value)+'px');
   snap.onchange();
@@ -143,12 +151,15 @@ export function pianoRoll(track,showDialog,{read,player,refreshLoop,togglePlay,c
     const n=rows.length===128?60:rows.at(-1);
     key.value=n;length.value=.5;
     bar.value=player.loop?player.range.first:1;
-    bar.onchange();
+    view.scrollLeft=(bar.value-1)*4*X;
+    beat.value=(bar.value-1)*4;
     view.scrollTop=rows.indexOf(n)*Y-view.clientHeight/2;
     draw(index);
     if(index===null&&notes.length){
       const first=notes.findIndex(e=>e.beat>=(bar.value-1)*4);
-      select(first<0?0:first,true);
+      const initial=first<0?0:first;
+      view.scrollTop=rows.indexOf(notes[initial].note)*Y-view.clientHeight/2+Y;
+      select(initial,true);
     }
   }
   part.onchange=()=>open(+part.value);

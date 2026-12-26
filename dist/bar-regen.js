@@ -27,13 +27,13 @@ export function regenerateBars(project,song,track,first,last,attempt=1,previous=
   if(excluded.has(pattern(notes))){
     // Some instruments have fixed rhythms. Re-articulate their accents.
     // In a rest, use the local harmony and the instrument's usual register.
-    const base=notes.length?notes:before;
+    const base=notes;
     const accents=base.filter((e,i)=>!i||Math.floor(e.beat/4)!==Math.floor(base[i-1].beat/4));
     if(!accents.length){
       const harmony=[1,2,0].map(id=>score.events.find(e=>e.track===id&&inside(e))).find(Boolean);
       const center=original[0]?.note??60;
       const pitch=harmony?.note??60+config.key;
-      const note=[3,8,17,19,23].includes(voice)?original[0]?.note??36:
+      const note=[3,8,17,19,23].includes(voice)?original[0]?.note??(voice===8?35:36):
         Math.max(0,Math.min(127,pitch+12*Math.round((center-pitch)/12)));
       accents.push({beat:start,track,note,length:.4,velocity:.55});
     }

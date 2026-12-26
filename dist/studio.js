@@ -584,7 +584,7 @@ $('export').onclick=()=>{
     ['json','file','譜面用JSON',isArcade(project.config.genre)?'発音・拍・ドロップの時刻 · ミリ秒単位':'音符と発音時刻 · ミリ秒単位']
   ].filter(([ext])=>audible||ext==='partPack');
   showDialog('書き出し・プロジェクト','<div id="exportTitle"></div>'+projectOptions+formats.map(([ext,icon,name,description])=>'<button class="option" id="'+ext+'">'+ico(icon)+'<span><strong>'+name+'</strong><small>'+description+'</small></span></button>').join('')+
-    '<small id="exportNote">ミキサーの音量、ミュート、ソロを反映します。再生用の音量は影響しません。</small>');
+    '<small id="exportNote">全曲WAVにはミックスとオートメーションを反映します。MIDIにはオートメーションを含みません。再生用の音量は書き出しに影響しません。</small>');
   bindProjectMenu({showDialog,project,sampleCache,downloadable,
     prepare(target){
       if(!versions.restore(project,target)){

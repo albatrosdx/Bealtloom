@@ -7,7 +7,7 @@ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 export function validAutomation(data,bars,slots){
   return record(data)&&Object.entries(data).every(([key,lane])=>{
     if(key!=='reverb'&&!(String(+key)===key&&Number.isInteger(+key)&&+key>=0&&+key<slots))return false;
-    if(!record(lane)||typeof lane.enabled!=='boolean')return false;
+    if(!record(lane)||Object.keys(lane).length!==2||typeof lane.enabled!=='boolean')return false;
     const p=lane.points;
     return Array.isArray(p)&&p.length>0&&p.length<=bars*4+1&&p.every((row,i)=>
       Array.isArray(row)&&row.length===2&&row.every(Number.isInteger)&&
