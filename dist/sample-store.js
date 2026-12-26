@@ -114,3 +114,27 @@ export async function loadSample(id){
   if(!valid(value))throw new Error('この端末に音源がありません。音源をもう一度読み込んでください。');
   return value;
 }
+
+// One transaction per import. Only freshly allocated keys may be rolled back.
+export async function importSamples(bank){
+  const ids=new Map([...bank.keys()].map(k=>[k,crypto.randomUUID()]));
+  async function change(remove){
+    if(!ids.size)return;
+    const db=await openDatabase();
+    try{
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction('recordings','readwrite'),table=tx.objectStore('recordings');
+        tx.oncomplete=resolve;
+        tx.onabort=()=>reject(new Error('録音を保存できません。空き容量を確認してください。'));
+        try{
+          for(const [alias,id] of ids){
+            if(remove)table.delete(id);
+            else table.add(bank.get(alias),id);
+          }
+        }catch{tx.abort()}
+      });
+    }finally{db.close()}
+  }
+  await change(false);
+  return {ids,rollback:()=>change(true)};
+}
