@@ -1,3 +1,5 @@
+import {chorus} from './chorus.js';
+import {envelope} from './envelope.js';
 // Shared by the audio thread, browser compatibility path and offline WAV writer.
 // Process at the synthesis rate, then convert the stereo result to the device rate.
 export const PAN=[-.04,-.24,0,0,.34,-.41,.45,.19,-.35,-.38,.18,.32,-.27,.15,-.16,
@@ -99,6 +101,7 @@ export class Mixer{
   configure(levels,fx={},initial=false){
     this.width=cap((fx.width??100)/100,0,1.6);
     this.reverb=cap((fx.reverb??0)/100,0,1);
+    this.wet=envelope(fx.automation?.reverb,this.rate);
     this.echo=cap((fx.delay??0)/100,0,1);
     this.duck=levels[3]>0?cap((fx.sidechain??0)/100,0,1):0;
     this.master=!!fx.master;
@@ -113,6 +116,8 @@ export class Mixer{
     while(this.kicks[this.kick]<this.pos)this.kick++;
     this.channels.forEach((ch,i)=>{
       const [l,r]=stereo(i,this.width),eq=fx.eq?.[i]??[];
+      ch.chorus=fx.wide?.includes(i)?ch.chorus??chorus(this.rate):null;
+      ch.volume=envelope(fx.automation?.[i],this.rate);
       ch.targetL=l*(levels[i]??0); ch.targetR=r*(levels[i]??0);
       if(initial){ch.l=ch.targetL;ch.r=ch.targetR}
       ch.low=db(eq[0]);ch.mid=db(eq[1]);ch.high=db(eq[2]);
@@ -140,7 +145,12 @@ export class Mixer{
           x=lo*ch.low+(full-lo)*ch.mid+(x-full)*ch.high;
         }
         if(smooth){l+=this.slew*(ch.targetL-l);r+=this.slew*(ch.targetR-r)}
-        const a=x*l,b=x*r;
+        if(ch.volume)x*=ch.volume(this.pos+j);
+        let a=x*l,b=x*r;
+        if(ch.chorus){
+          const side=ch.chorus(x,this.pos+j)*Math.min(l,r)*this.width;
+          a+=side;b-=side;
+        }
         L[j]+=a;R[j]+=b;
         if(this.peaks)peak=Math.max(peak,Math.abs(a),Math.abs(b));
       }
@@ -169,7 +179,8 @@ export class Mixer{
         this.delayPos=(p+1)%lenD;
         l+=dl*this.echo*.64;r+=dr*this.echo*.64;
       }
-      if(this.reverb){
+      if(this.wet||this.reverb){
+        const wet=this.wet?this.wet(now):this.reverb;
         for(let j=0;j<4;j++)a[j]+=this.damping*(room[j][h[j]]-a[j]);
         const sum=.5*(a[0]+a[1]+a[2]+a[3]);
         room[0][h[0]]=.47*l+.73*(sum-a[0]);
@@ -177,7 +188,7 @@ export class Mixer{
         room[2][h[2]]=-.31*r+.73*(sum-a[2]);
         room[3][h[3]]=.31*l+.73*(sum-a[3]);
         for(let j=0;j<4;j++)if(++h[j]===room[j].length)h[j]=0;
-        l+=(a[0]+a[2])*this.reverb*.74;r+=(a[1]-a[3])*this.reverb*.74;
+        l+=(a[0]+a[2])*wet*.74;r+=(a[1]-a[3])*wet*.74;
       }
       if(this.compress){
         this.eqL+=this.low*(l-this.eqL);this.eqR+=this.low*(r-this.eqR);
@@ -248,13 +259,17 @@ export class Monitor{
     switch(m.kind){
       case 'clear':this.mix=null;this.stems=[];break;
       case 'stem':this.stems[m.i]=m.stem;break;
-      case 'stop':this.mix=null;break;
+      case 'stop':
+        if(this.mix&&this.ramp)this.remaining=this.ramp;
+        this.mix=null;break;
       case 'mix':
         this.levels=m.levels;this.fx=m.fx;
         this.mix?.configure(m.levels,m.fx);break;
       case 'start':{
         this.ticket=m.ticket;this.stems.length=m.levels.length;
         this.levels=m.levels;this.fx=m.fx;
+        this.ramp=m.smooth?Math.round(this.rate*.003):0;
+        this.remaining=0;this.attack=0;
         this.loop=m.loop;this.startAt=m.startAt;
         this.begin=this.loop?Math.round(this.rate*(m.loopStart??0)):0;
         const end=this.loop?(m.loopEnd??m.duration):m.duration;
@@ -269,7 +284,14 @@ export class Monitor{
   }
   output(l,r,time){
     l.fill(0);r.fill(0);
-    if(!this.mix)return;
+    if(!this.mix){
+      // Finish a stopped voice without retaining the mixer or its PCM bank.
+      for(let i=0;i<l.length&&this.remaining>0;i++){
+        const gain=--this.remaining/this.ramp;
+        l[i]=(this.lastL??0)*gain;r[i]=(this.lastR??0)*gain;
+      }
+      return;
+    }
     let off=0;
     if(this.starting){
       off=Math.max(0,Math.round((this.startAt-time)*this.rate));
@@ -280,6 +302,14 @@ export class Monitor{
     while(off<l.length){
       const count=Math.min(l.length-off,this.length-this.cursor);
       this.mix.read(l,r,this.rate,count,off);
+      // Smooth mid-note boundaries without moving the loop downbeat.
+      if(this.ramp){
+        for(let j=0;j<count;j++){
+          const gain=Math.min(1,this.attack++/this.ramp,(this.length-this.cursor-j-1)/this.ramp);
+          l[off+j]*=gain;r[off+j]*=gain;
+        }
+        this.lastL=l[off+count-1];this.lastR=r[off+count-1];
+      }
       off+=count;this.cursor+=count;
       // Accumulate every sample, including short transients and the final partial window.
       if(this.peaks){
@@ -295,7 +325,7 @@ export class Monitor{
           this.notify({kind:'ended',ticket:this.ticket});
           return;
         }
-        this.cursor=this.begin;
+        this.attack=0;this.cursor=this.begin;
         this.mix=new Mixer(this.stems,this.levels,this.fx,this.begin/this.rate,this.length/this.rate);
         this.mix.peaks=this.peaks;
       }

@@ -1,0 +1,15 @@
+#beatLab,#drumKit,#mixPresets{font-size:.85rem}
+#drumKit,#mixPresets{padding:12px;border-radius:12px;background:#15151f;margin-bottom:16px}
+#drumKit label{flex:1;display:flex;align-items:center;justify-content:space-between}
+#beatLab :is(button,input,select),#drumKit select,#drumKit button,#mixPresets button{background:var(--surface);border:1px solid #494757;border-radius:8px;height:38px;padding:0 8px;font-size:inherit;margin:0}
+#beatLab input{width:5em}
+#beatLab button[aria-pressed=true],#mixPresets button[aria-pressed=true]{background:var(--active);border-color:var(--purple)}
+#stepWindow{overflow:auto;max-height:48dvh}
+#steps{display:grid;grid-template-columns:70px repeat(16,minmax(36px,1fr));gap:4px;align-items:center;text-align:center;padding:4px}
+#steps strong{position:sticky;left:0;z-index:1;line-height:38px;background:var(--bg)}
+#steps span{position:sticky;top:0;background:var(--bg);z-index:2}
+#steps span.now{background:#f389b7;color:#15151f;border-radius:5px}
+#steps button:nth-child(17n+2),#steps button:nth-child(17n+6),#steps button:nth-child(17n+10),#steps button:nth-child(17n+14){border-left:3px solid #a28cbb}
+#steps button[aria-pressed=true]{background:#764177;color:white}
+#labInfo{display:block;margin:8px 0;color:#ffbd91}
+@media(max-width:490px){#drumKit label{min-width:100%}}

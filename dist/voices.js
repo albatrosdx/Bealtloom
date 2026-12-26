@@ -7,7 +7,7 @@ const hz=note=>440*2**((note-69)/12);
 const lp=(rate,f)=>1-Math.exp(-TAU*f/rate);
 const fall=(rate,seconds)=>Math.exp(-1/(rate*seconds));
 const shape=x=>x/(1+Math.abs(x));
-function source(seed){
+export function source(seed){
   let x=seed|0||0x43477f9d;
   return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return x/2147483648};
 }
@@ -150,7 +150,7 @@ function choir(out,rate,e,at,gate,noise){
 
 // Seven oscillators sharing a center frequency. The pad has a slower
 // opening filter and a gentler, hollow spectrum.
-function unison(out,rate,e,at,gate,noise){
+export function unison(out,rate,e,at,gate,noise){
   const pad=e.track===22,f=hz(e.note);
   const wave=bank(rate,f,pad?'pad':'saw');
   const attack=1/Math.min(rate*(pad ? .166:.009),(gate-at)*.64);
@@ -174,7 +174,7 @@ function unison(out,rate,e,at,gate,noise){
   }
 }
 
-function windAndBow(out,rate,e,at,gate,noise){
+export function windAndBow(out,rate,e,at,gate,noise){
   const brass=e.track===13,cello=e.track===14;
   const f=hz(e.note),step=f*N/rate;
   const wave=bank(rate,f,brass?'brass':cello?'cello':'organ');

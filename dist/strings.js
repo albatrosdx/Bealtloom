@@ -62,7 +62,7 @@ function bowed(note,solo,rate){
 
 // A single bowed principal. Pitch settles differently on a bow change
 // and on a slurred finger shift. Vibrato widens over the sustained portion.
-function violin(out,rate,event,start,gate,previous,rng,color){
+export function violin(out,rate,event,start,gate,previous,rng,color){
   const {note,velocity,articulation}=event;
   const {body,edge}=bowed(note,true,rate);
   const held=(gate-start)/rate;

@@ -1,3 +1,11 @@
+import {validOrder} from './sections.js';
+import {validChords} from './chords.js';
+import {validKits} from './drum-kit.js';
+import {validTransitions} from './transitions.js';
+import {validSample} from './zones.js';
+import {drumPart,kickNames} from './kick.js';
+import {canUseInstrument,instruments} from './parts.js';
+import {validAutomation} from './automation.js';
 import {genres,moods,partCount,tracks,arcadeLengths} from './project.js';
 
 const integer=(n,low,high)=>Number.isInteger(n)&&n>=low&&n<=high;
@@ -11,7 +19,7 @@ function validCopy(copy,slots,bars){
   const {keys,rows}=copy;
   if(!Array.isArray(keys)||keys.length>columns.length||new Set(keys).size!==keys.length||
     !keys.every(k=>columns.includes(k))||!columns.slice(0,4).every(k=>keys.includes(k))||
-    !Array.isArray(rows)||!rows.length)return false;
+    !Array.isArray(rows))return false;
   const [beat,length,note,velocity]=columns.map(k=>keys.indexOf(k));
   return rows.every(row=>Array.isArray(row)&&row.length===keys.length&&
     row.every((v,i)=>keys[i]==='articulation'?v==null||typeof v==='string':v==null||Number.isFinite(v))&&
@@ -28,9 +36,17 @@ export function validProject(p){
     !Number.isSafeInteger(c.seed)||(c.layers!==undefined&&!integer(c.layers,0,3)))return false;
   if(c.pro&&(!record(c.personality)||!Object.values(c.personality).every(n=>integer(n,1,10))||
     !record(c.moves)||!Object.values(c.moves).every(flag)))return false;
+  if(!validOrder(c)||!validChords(c))return false;
   const count=partCount(c),fx=p.fx;
   if(!integer(p.solo,-1,count-1)||!list(p.volumes,count,n=>integer(n,0,100))||
     !list(p.muted,p.volumes.length,flag)||!list(c.variations,p.volumes.length,Number.isSafeInteger))return false;
+  if(!validKits(p)||!validTransitions(c))return false;
+  if(c.kickTones!==undefined&&(!record(c.kickTones)||!Object.entries(c.kickTones).every(([i,id])=>
+    String(+i)===i&&integer(+i,0,p.volumes.length-1)&&typeof id==='string'&&Object.hasOwn(kickNames,id)&&
+    drumPart(c,+i)&&!p.samples?.[i])))return false;
+  if(c.instruments!==undefined&&(!record(c.instruments)||!Object.entries(c.instruments).every(([i,id])=>
+    String(+i)===i&&integer(+i,0,p.volumes.length-1)&&typeof id==='string'&&Object.hasOwn(instruments,id)&&canUseInstrument(c,+i)&&!p.samples?.[i])))return false;
+  if(c.automation!==undefined&&!validAutomation(c.automation,c.bars,p.volumes.length))return false;
   // Smaller arrangements keep the inactive slots for later expansion.
   if(c.copies!==undefined&&(!record(c.copies)||!Object.entries(c.copies).every(([key,copy])=>
     String(+key)===key&&integer(+key,0,p.volumes.length-1)&&validCopy(copy,p.volumes.length,c.bars))))return false;
@@ -38,7 +54,7 @@ export function validProject(p){
     ![fx.reverb,fx.delay,fx.sidechain].every(n=>integer(n,0,100))||
     !list(fx.eq,count,row=>Array.isArray(row)&&row.length===3&&row.every(n=>integer(n,-12,12)))))return false;
   return p.samples===undefined||(record(p.samples)&&Object.entries(p.samples).every(([i,s])=>
-    integer(+i,0,tracks.length-1)&&typeof s?.id==='string'&&typeof s.name==='string'&&integer(s.root,0,127)&&flag(s.loop)));
+    integer(+i,0,tracks.length-1)&&validSample(s)));
 }
 
 export const sameTake=(a,b)=>a.config.seed===b.config.seed&&a.config.genre===b.config.genre;

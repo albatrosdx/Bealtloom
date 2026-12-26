@@ -1,3 +1,4 @@
+import {diatonic} from './chords.js';
 import {orchestra} from './orchestration.js';
 
 // Rhythm-game scores. Work in sixteenths within a bar and quantize to the
@@ -27,7 +28,7 @@ const routes = {
   80: 'Intro4 Verse16 Build8 Drop16 Break8 Build8 Final16 Outro4',
   96: 'Intro8 Verse16 Build8 Drop16 Break8 Verse8 Build8 Final20 Outro4'
 };
-function structure(bars) {
+export function structure(bars) {
   let start = 0;
   return routes[bars].split(' ').map(segment => {
     const [,name,count] = segment.match(/^([A-Za-z]+)(\d+)$/);
@@ -315,5 +316,5 @@ export function composeArcade(config) {
     }
   }
   events.sort((a,b)=>a.beat-b.beat||a.track-b.track||a.note-b.note);
-  return {events,sections,bars,duration:bars*240/bpm};
+  return {harmony:diatonic(roots,pitch),events,sections,bars,duration:bars*240/bpm};
 }

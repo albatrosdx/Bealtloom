@@ -12,7 +12,12 @@
   <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="production.css">
   <link rel="stylesheet" href="parts.css">
+  <link rel="stylesheet" href="arranger.css">
+  <link rel="stylesheet" href="piano-roll.css">
+  <link rel="stylesheet" href="beat-lab.css">
+  <link rel="stylesheet" href="automation.css">
   <link rel="stylesheet" href="history.css">
+  <link rel="stylesheet" href="project-menu.css">
   <link rel="stylesheet" href="meters.css">
   <link rel="stylesheet" href="loop.css">
   <script type="module" src="studio.js"></script>
@@ -184,7 +189,7 @@
             <button id="undo" class="icon" title="元に戻す" aria-label="元に戻す" disabled><i data-icon="undo"></i></button>
             <button id="redo" class="icon" title="やり直す" aria-label="やり直す" disabled><i data-icon="redo"></i></button>
             <span class="sep"></span>
-            <button id="partEdit" class="tool" title="パートの複製・一括編集">パート編集</button>
+            <button id="partEdit" class="tool" title="ピアノロール・部分再生成・複製・一括編集・コード進行・曲構成・ヒューマナイズ・ドラムステップ・場面転換 FX・フレーズ">パート編集</button>
             <button id="mixer" class="tool" aria-pressed="false"><i data-icon="mix"></i>ミキサー</button>
           </div>
         </div>
@@ -208,7 +213,7 @@
     </section>
   </main>
   <dialog id="dialog" aria-labelledby="modalTitle">
-    <div class="row"><h2 id="modalTitle"></h2><button id="close" class="icon" aria-label="閉じる"><i data-icon="cross"></i></button></div>
+    <div class="row"><button id="partBack" class="tool" hidden>← 戻る</button><h2 id="modalTitle"></h2><button id="close" class="icon" aria-label="閉じる"><i data-icon="cross"></i></button></div>
     <div id="content"></div>
   </dialog>
   <div role="status" id="toast"></div>

@@ -1,3 +1,5 @@
+import {setKit} from './drum-kit.js';
+import {drumPart,setKick} from './kick.js';
 import {partCount} from './project.js';
 
 function check(project,i){
@@ -16,10 +18,13 @@ export function duplicatePart(project,song,from,to){
   c.copies[to]=structuredClone(c.copies[from]??{
     voice:from,variation:c.variations[from],keys,rows:notes.map(e=>keys.map(k=>e[k]))
   });
+  setKit(c,to,c.drumKits?.[from]);
+  setKick(c,to,c.kickTones?.[from]);
+  setInstrument(c,to,c.instruments?.[from]);
   p.volumes[to]=p.volumes[from];
   p.muted[to]=p.muted[from];
   if(p.fx)p.fx.eq[to]=p.fx.eq[from].slice();
-  if(p.samples?.[from])p.samples[to]={...p.samples[from]};
+  if(p.samples?.[from])p.samples[to]=structuredClone(p.samples[from]);
   else if(p.samples)delete p.samples[to];
   return p;
 }
@@ -51,4 +56,48 @@ export function editParts(project,ids,{volume,muted}){
     }
   }
   return p;
+}
+
+export function canUseInstrument(config,i){
+  return ![3,8,17,19,23].includes(config.copies?.[i]?.voice??i);
+}
+
+// A full regeneration uses the slot's original instrument family again.
+// A copied drum kit can sit on a pitched slot and vice versa.
+export function resetPartVoice(config,i){
+  if(config.copies)delete config.copies[i];
+  if(!canUseInstrument(config,i))setInstrument(config,i);
+  if(!drumPart(config,i)){setKick(config,i);setKit(config,i)}
+}
+
+export function setPiano(config,i,on){
+  setInstrument(config,i,on?'piano':undefined);
+}
+
+export const instruments={
+  piano:{label:'グランドピアノ',program:0},
+  supersaw:{label:'スーパーソウ',program:81},
+  strings:{label:'ストリングス',program:48},
+  epiano:{label:'エレキピアノ',program:4},
+  sub:{label:'サブベース',program:38,group:'シンセベース'},
+  wobble:{label:'ウォブルベース',program:39,group:'シンセベース'},
+  acoustic:{label:'アコースティック',program:25,group:'ギター'},
+  clean:{label:'クリーンエレキ',program:27,group:'ギター'},
+  overdrive:{label:'歪みギター',program:29,group:'ギター'},
+  choir:{label:'幻想コーラス',program:52,group:'合唱・オルガン'},
+  pipe:{label:'パイプオルガン',program:19,group:'合唱・オルガン'},
+  drawbar:{label:'ドローバーオルガン',program:16,group:'合唱・オルガン'},
+  koto:{label:'琴',program:107,group:'和楽器'},
+  shakuhachi:{label:'尺八',program:77,group:'和楽器'},
+  taiko:{label:'和太鼓',program:116,group:'和楽器'}
+};
+
+export function setInstrument(config,i,id){
+  if(id){
+    config.instruments??={};
+    config.instruments[i]=id;
+  }else if(config.instruments){
+    delete config.instruments[i];
+    if(!Object.keys(config.instruments).length)delete config.instruments;
+  }
 }

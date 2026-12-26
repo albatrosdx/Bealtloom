@@ -1,3 +1,4 @@
+import {instruments} from './parts.js';
 import {styles} from './styles.js';
 import {partCount} from './project.js';
 // Standard MIDI File format 1. Timing and section markers live on the conductor track.
@@ -94,6 +95,7 @@ export function encodeMidi(config, song, levels, title) {
   const patches=[...programs[styles[config.genre]?.base??config.genre],30,0,52,81,61,42,10,19,116,106,98,47,54,89,96];
   names.slice(0,count).forEach((name, i) => {
     const voice=config.copies?.[i]?.voice??i;
+    const instrument=instruments[config.instruments?.[i]];
     const channel = channels[voice];
     const gain = Math.min(1, Math.max(0, levels[i]));
     tracks.push(track(name, end, emit => {
@@ -104,7 +106,7 @@ export function encodeMidi(config, song, levels, title) {
       if(config.copies?.[i])emit(0,0xff,0x21,1,i+2);
       else if(count>16)emit(0,0xff,0x21,1,i>=17?1:0);
       if(voice!==8||config.copies?.[i]){
-        emit(0, 0xc0 | channel, patches[voice]);
+        emit(0, 0xc0 | channel, instrument?.program??patches[voice]);
         emit(0, 0xb0 | channel, 7, sharedKit?127:Math.round(Math.sqrt(gain)*127));
       }
       if(!gain)return;

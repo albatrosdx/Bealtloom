@@ -108,7 +108,7 @@ export class Player {
       this.stems.forEach((_,i)=>this.sendStem(i));
       this.started=this.ctx.currentTime+.02;
       this.send({kind:'start',ticket,meter:!!this.onPeaks,levels:this.levels,fx:this.fx,
-        duration:this.duration,offset:this.offset,loop:this.loop,loopStart:this.loopStart,loopEnd:this.loopEnd,startAt:this.started});
+        smooth:this.customVoices,duration:this.duration,offset:this.offset,loop:this.loop,loopStart:this.loopStart,loopEnd:this.loopEnd,startAt:this.started});
     }).catch(()=>{
       if(ticket!==this.busTicket)return;
       this.busReady=null;this.sources=null;
@@ -148,17 +148,18 @@ export class Player {
     if(!this.pending&&!this.sources)this.start();
     this.update('transport');
   }
+  get useBus(){return !!(this.pro||this.fx||(this.loop&&this.customVoices))}
   start(){
     this.nativeMeter?.stop();this.nativeMeter=null;
     if(this.loop){
       // Use the same frame boundaries as the active playback backend.
-      const rate=this.pro||this.fx?this.ctx.sampleRate:this.stems[0].sampleRate;
+      const rate=this.useBus?this.ctx.sampleRate:this.stems[0].sampleRate;
       this.loopStart=Math.round(this.range.start*rate)/rate;
       this.loopEnd=Math.round(this.range.end*rate)/rate;
       this.offset=Math.round(this.offset*rate)/rate;
       if(this.offset<this.loopStart||this.offset>=this.loopEnd)this.offset=this.loopStart;
     }
-    if(this.pro||this.fx){this.startBus();return}
+    if(this.useBus){this.startBus();return}
     const ctx=this.ctx;
     if(this.onPeaks)this.nativeMeter=tapNative(ctx,this.channels.slice(0,this.stems.length),this.preLimit,peaks=>{
       this.onPeaks(peaks);
@@ -210,7 +211,7 @@ export class Player {
     this.levels=levels;
     this.fx=fx;
     this.channels?.forEach((g,i)=>ramp(g,levels[i]??0,this.ctx));
-    if(this.sources&&Boolean(this.pro||fx)!==(this.sources==='bus')){
+    if(this.sources&&this.useBus!==(this.sources==='bus')){
       this.halt();this.start();
     }else if(this.sources==='bus')this.send?.({kind:'mix',levels,fx});
   }
@@ -223,6 +224,7 @@ export class Player {
     const reuse=track!==null&&track!=='refresh'&&!(config.pro&&track==='layers')&&
       !!config.pro===this.pro&&!this.pending&&!this.failed&&this.duration===song.duration&&
       this.rate===rate&&(track==='layers'||this.stems.length===count);
+    this.customVoices=[config.instruments,config.kickTones,config.drumKits,config.transitions?.length?{3:true}:null].some(map=>Object.keys(map??{}).some(i=>+i<count));
     this.pro=!!config.pro;this.rate=rate;
     const all=Array.from({length:count},(_,i)=>i);
     const indexes=!reuse?all:track==='layers'?all.slice(baseCount):[track];

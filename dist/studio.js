@@ -1,3 +1,22 @@
+import {steps} from './steps.js';
+import {transitionEditor} from './transition-editor.js';
+import {validate} from './project-file.js';
+import {mixPresets} from './mix-presets.js';
+import {kitEditor} from './kit-editor.js';
+import {setKit} from './drum-kit.js';
+import {phraseMenu} from './phrase-menu.js';
+import {activeBank,recordings} from './zones.js';
+import {zoneEditor} from './zone-editor.js';
+import {canUseInstrument,resetPartVoice,setInstrument,instruments} from './parts.js';
+import {kickNames,drumPart,setKick} from './kick.js';
+import {renderTrack} from './synth.js';
+import {previewTone,playPreview} from './tone-preview.js';
+import {pianoRoll} from './piano-roll.js';
+import {barPreview} from './bar-preview.js';
+import {timedAutomation} from './automation.js';
+import {automationEditor} from './automation-editor.js';
+import {projectOptions,bindProjectMenu} from './project-menu.js';
+import {arranger} from './arranger.js';
 import {partMenu} from './part-menu.js';
 import {createHistory,validProject} from './history.js';
 import {historyDialog} from './history-view.js';
@@ -61,12 +80,18 @@ const sampleCache=new Map();
 const groupNames=['すべて','主旋律','管弦楽','電子音','リズム'];
 const groups=[[0,5,10,9,6,11,12,18,1,7,14,13,16,15,4,21,22,19,23,2,3,8,17,20],[0,5,10,9,6,18],[1,7,14,13,11,16,15],[4,12,21,22,19,23],[2,3,8,17,20]];
 const defaultFx=()=>({width:110,reverb:19,delay:12,sidechain:32,master:true,compress:true,eq:tracks.map(()=>[0,0,0])});
+const toneGroup=id=>instruments[id]?.group??'基本の楽器';
+const toneOptions=['default',...Object.keys(instruments)].map(id=>({
+  id,label:instruments[id]?.label??'既定の音色',hear:'hear'+id[0].toUpperCase()+id.slice(1)
+}));
 let kicks=[];
 function mixSettings(){
-  if(!project.fx&&!project.config.pro)return;
-  return {...(project.fx??defaultFx()),bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
+  const automation=timedAutomation(project.config,song);
+  const wide=Object.keys(project.config.instruments??{}).filter(i=>project.config.instruments[i]==='supersaw'&&+i<partCount(project.config)).map(Number);
+  if(!project.fx&&!project.config.pro)return automation||wide.length?{automation,wide}:undefined;
+  return {...(project.fx??defaultFx()),automation,wide,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
 }
-const activeSamples=()=>Object.fromEntries(Object.entries(project.samples??{}).filter(([,v])=>sampleCache.has(v.id)).map(([i,v])=>[i,{...sampleCache.get(v.id),root:v.root,loop:v.loop}]));
+const activeSamples=()=>activeBank(project,sampleCache);
 function fresh(){
   const c=isArcade(draft.genre)?{...settings(draft.genre),...draft,pro:true}:draft;
   const history=read('motifs',[]);
@@ -129,9 +154,10 @@ function buildSettings(){
   $('character').onclick=characterMenu;
   $('fx').onclick=()=>soundMenu(0);
   $('backing').onclick=()=>{
+    if(Object.keys(project.config.copies??{}).some(i=>+i>0&&+i<partCount(project.config))&&!confirm('メロディ以外の表示中パートの手編集・複製も全小節で置き換えますか？'))return;
     const next=clone(project);
     for(let i=1;i<partCount(next.config);i++)next.config.variations[i]=(next.config.variations[i]+1+60*rnd(0,99999))%1800000000;
-    if(next.config.copies)for(let i=1;i<partCount(next.config);i++)delete next.config.copies[i];
+    for(let i=1;i<partCount(next.config);i++)resetPartVoice(next.config,i);
     next.solo=-1;
     replace(next,player.playing,'refresh');
     toast('メロディを固定して伴奏を変更しました');
@@ -243,7 +269,7 @@ function showSettings(){
   paint($('complexity'));paint($('tempo'));durationLabel();
 }
 function loadSettings(){
-  const {variations,seed,copies,...rest}=project.config;
+  const {variations,seed,copies,automation,instruments,kickTones,drumKits,transitions,sectionOrder,chords,...rest}=project.config;
   draft=clone(rest);
   if(isArcade(rest.genre)&&rest.layers===undefined)draft.layers=0;
   showSettings();
@@ -265,8 +291,9 @@ function buildTracks(){
       remember(before);applyMix();persist();
     };
     tag.querySelector('.regen').onclick=()=>{
+      if(project.config.copies?.[i]&&!confirm(name+'の手編集・複製を全小節で置き換えますか？'))return;
       const next=clone(project);
-      if(next.config.copies)delete next.config.copies[i];
+      resetPartVoice(next.config,i);
       // Advance the signature pattern of each part, even after an undo.
       next.config.variations[i]=(project.config.variations[i]+1+rnd(0,99999)*60)%1800000000;
       replace(next,player.playing,i);
@@ -331,8 +358,8 @@ function syncArrangement(){
   const order=count===24?groups[group]:rich?[0,5,6,1,7,4,2,3,8]:[0,1,2,3,4];
   Array.from($('labels').children).forEach((el,i)=>{
     const copy=project.config.copies?.[i];
-    el.querySelector('.patch span:last-child').textContent=(copy?'↳ ':'')+el.dataset.short;
-    el.title=tracks[i][0]+(copy?'（'+tracks[copy.voice][0]+'の複製・再生成で元の楽器に戻ります）':'');
+    el.querySelector('.patch span:last-child').textContent=(copy?(copy.voice===i?'✎ ':'↳ '):'')+el.dataset.short;
+    el.title=tracks[i][0]+(copy&&copy.voice===i?'（音符を編集済み）':copy?'（'+tracks[copy.voice][0]+'の複製・再生成で元の楽器に戻ります）':'');
   });
   for(const id of ['labels','rolls','faders']){
     Array.from($(id).children).forEach((el,i)=>{
@@ -347,8 +374,14 @@ function applyMix(){
   chartSet=charts(project,song,levels);
   energyGraph(levels);
   tracks.slice(0,levels.length).forEach(([name],i)=>{
+    const patch=$('labels').children[i].querySelector('.patch');
+    const kick=project.config.kickTones?.[i];
+    const kit=project.config.drumKits?.[i];
+    const label=[kick&&'キック・'+kickNames[kick],kit&&'ドラムキット',instruments[project.config.instruments?.[i]]?.label].filter(Boolean).join('、');
+    patch.title=name+'の音源とEQ'+(label?'（'+label+'）':'');
+    patch.setAttribute('aria-label',patch.title);
     const silent=levels[i]===0,btn=$('labels').children[i].querySelector('.mute');
-    $('labels').children[i].classList.toggle('sampled',!!project.samples?.[i]);
+    $('labels').children[i].classList.toggle('sampled',!!kit||!!kick||!!project.samples?.[i]||!!project.config.instruments?.[i]);
     press(btn,silent);
     setIcon(btn,silent?'mute':'speaker',name+(silent?'のミュートを解除':'をミュート'));
     $('rolls').children[i].classList.toggle('silent',silent);
@@ -481,7 +514,7 @@ function restore(stack,other){
     display(player.playing,prev.config.seed===next.config.seed?'refresh':null);
     restoreSamples();return;
   }
-  if(equal(project.config,prev.config)){
+  if(equal({...project.config,automation:undefined},{...prev.config,automation:undefined})){
     $('name').textContent=$('name').title=project.title;applyMix();persist();
   }else{
     const {variations:a,layers:la,...c}=prev.config,{variations:b,layers:lb,...d}=next.config;
@@ -497,19 +530,49 @@ $('undo').onclick=()=>restore(undo,redo);
 $('redo').onclick=()=>restore(redo,undo);
 
 const modal=$('dialog');
-$('partEdit').onclick=()=>partMenu(project,song,showDialog,(next,message,target)=>{
+const beatLab={read:()=>({project,song}),player,refreshLoop:()=>refreshLoop(),togglePlay,showDialog:partDialog,
+  commit(next,track){
+    if(equal(next,project))return;
+    validate(next);
+    if(!versions.restore(project,next))throw Error(versions.message);
+    replace(next,player.playing,track);
+  }
+};
+$('partEdit').onclick=()=>partMenu(project,song,showDialog,commitParts,i=>pianoRoll(i,partDialog,{
+  read:()=>({project,song}),player,refreshLoop,togglePlay,
+  commit:(next,track)=>replace(next,player.playing,track),
+  back:()=>restore(undo,redo),forward:()=>restore(redo,undo)
+}),i=>
+  barPreview(project,song,partDialog,player,activeSamples(),commitParts,i),
+  mode=>arranger(mode,project,song,partDialog,player,activeSamples(),commitParts,next=>versions.save(next,true)),
+  {steps:()=>steps(beatLab),fx:()=>transitionEditor(beatLab)},
+  i=>phraseMenu(project,song,partDialog,player,activeSamples(),i,(next,target)=>{
+    if(!versions.restore(project,next))throw new Error(versions.message);
+    commitParts(next,'フレーズを挿入しました',target);
+  }));
+function commitParts(next,message,target,playing=player.playing){
   modal.close();
   if(equal(next,project))return toast('変更はありません');
   if(target!==undefined){
     group=0;
-    replace(next,player.playing,target);
+    replace(next,playing,target);
   }else{
     const previous=project;
     project=next;remember(previous);applyMix();persist();
   }
   toast(message+'（元に戻す可）');
-});
+}
+function partDialog(title,markup){
+  showDialog(title,markup);
+  $('partBack').hidden=false;
+  $('partBack').onclick=()=>{
+    // Let each editor stop its preview and restore transport before reopening.
+    modal.addEventListener('close',()=>$('partEdit').click(),{once:true});
+    modal.close();
+  };
+}
 function showDialog(title,markup){
+  $('partBack').hidden=true;
   modal.className='';modal.scrollTop=0;
   $('modalTitle').textContent=title;
   $('content').innerHTML=markup;
@@ -547,10 +610,11 @@ $('guide').onclick=()=>showDialog('スタジオの使い方',
   '<p><strong>同じ曲の音数を変える</strong>音ゲーでは「多め」でバイオリン、シンセ、弦楽合奏、パーカッションを追加します。「密集」で9パートの刻みが増え、「フル」では最大24パートを使い分けます。「標準」に戻すと元の5パートで再生できます。</p>'+
   '<p><strong>パートを変える</strong>各トラックの '+ico('reroll')+' で、そのパートだけ再生成します。スピーカーで消音、「ミキサー」で音量調整やソロ再生ができます。</p>'+
   '<p><strong>まとめて編集する</strong>「パート編集」で複数パートの音量・ミュートを変更できます。「複製」では既存の枠を選び、音符と設定を上書きします。どちらも一度で元に戻せます。</p>'+
+  '<p><strong>曲を編集する</strong>「パート編集」でコード進行や曲構成を変え、ヒューマナイズの前後を聴き比べられます。ドラムステップ、場面転換 FX、フレーズの保存と挿入もここから開けます。「書き出し」でプロジェクトやMIDIを読み込めます。</p>'+
   '<p><strong>繰り返して聴く</strong>開始と終了の小節を選ぶと両端を含めて繰り返します。「全曲」で曲全体に戻し、「ループ ON」で解除します。書き出しは常に全曲です。</p>'+
   '<p><strong>ピークを確認する</strong>「ミキサー」で音割れ注意が出たら、パート音量を下げて「警告を解除」し、もう一度聴いてください。</p>'+
   '<p><strong>曲を比べる</strong>「3曲を比較」で候補をまとめて作り、A・B・Cで試聴します。「伴奏だけ変更」でメロディを保ったまま再編曲できます。</p>'+
-  '<p><strong>音色を変える</strong>楽器名を押すと単音録音の読込とEQが開きます。「音響・EQ」で自動マスタリングや残響を調整できます。</p>'+
+  '<p><strong>音色を変える</strong>楽器名を押すと15音色、ドラムではキックとキットを試聴できます。「音響・EQ」でマルチ録音や音質プリセットも選べます。</p>'+
   '<p><strong>保存する</strong>編集した曲はこのブラウザに自動保存されます。「履歴」で過去の状態を復元できます。残しておきたい曲は「保存」でライブラリに追加してください。端末に残すときは「書き出し」を使ってください。</p>'+
   '<small>スペースキーで再生・停止、Ctrl / ⌘ + Z で元に戻せます。音楽の生成と録音サンプルの保存は端末内で行います。</small>');
 
@@ -563,26 +627,36 @@ function downloadable(blob,ext){
 }
 $('export').onclick=()=>{
   const levels=levelsFor(project);
-  if(!levels.some(Boolean))return stemMenu();
+  const audible=levels.some(Boolean);
   const formats=[
     ['wav','wave','WAV','ステレオ音声 · 44.1 kHz / 16 bit'],
     ['mid','chords','MIDI','音符とテンポ · マルチトラック'],
     ['gamePack','game','音ゲー譜面','難易度別JSON・WAVと4譜面のZIP'],
     ['partPack','layers','楽器別のWAV','1パートずつ、または全パートのZIP'],
-    ['json','file','JSON',isArcade(project.config.genre)?'発音・拍・ドロップの時刻 · ミリ秒単位':'音符と発音時刻 · ミリ秒単位']
-  ];
-  showDialog('書き出し','<div id="exportTitle"></div>'+formats.map(([ext,icon,name,description])=>'<button class="option" id="'+ext+'">'+ico(icon)+'<span><strong>'+name+'</strong><small>'+description+'</small></span></button>').join('')+
-    '<small id="exportNote">ミキサーの音量、ミュート、ソロを反映します。再生用の音量は影響しません。</small>');
+    ['json','file','譜面用JSON',isArcade(project.config.genre)?'発音・拍・ドロップの時刻 · ミリ秒単位':'音符と発音時刻 · ミリ秒単位']
+  ].filter(([ext])=>audible||ext==='partPack');
+  showDialog('書き出し・プロジェクト','<div id="exportTitle"></div>'+projectOptions+formats.map(([ext,icon,name,description])=>'<button class="option" id="'+ext+'">'+ico(icon)+'<span><strong>'+name+'</strong><small>'+description+'</small></span></button>').join('')+
+    '<small id="exportNote">全曲WAVにはミックスとオートメーションを反映します。MIDIにはオートメーションを含みません。再生用の音量は書き出しに影響しません。</small>');
+  bindProjectMenu({player,showDialog,project,sampleCache,downloadable,
+    prepare(target){
+      if(!versions.restore(project,target)){
+        showSaveWarning();
+        throw new Error(versions.message);
+      }
+    },
+    apply(target){clearBatch();replace(target,false);toast('プロジェクトを開きました')}
+  });
   $('exportTitle').textContent=project.title+'  ·  '+$('totalTime').textContent;
   const thisDialog=$('exportNote');
-  $('wav').disabled=!!player.pending||player.failed;
+  if(!audible)thisDialog.textContent='ミュートを解除すると全曲のWAV・MIDI・譜面も書き出せます。';
+  if(audible)$('wav').disabled=!!player.pending||player.failed;
   if(player.failed)thisDialog.textContent='WAVは音源の生成後に書き出せます。';
   const wait=()=>{if(!modal.open||$('exportNote')!==thisDialog)return;if(player.pending)setTimeout(wait,120);else $('wav').disabled=player.failed};
-  if(player.pending)wait();
+  if(audible&&player.pending)wait();
   for(const [ext] of formats)$(ext).onclick=async()=>{
     if(ext==='partPack')return stemMenu();
     if(ext==='gamePack')return chartMenu();
-    all('.option').forEach(el=>el.disabled=true);
+    all('.option,.projectOptions button').forEach(el=>el.disabled=true);
     const original=project;
     try{
       const blob=ext==='wav'?await makeWav(player.stems,levels,f=>{if($('exportNote')===thisDialog)thisDialog.textContent='WAVを準備中… '+Math.round(100*f)+'%';return modal.open&&$('exportNote')===thisDialog},mixSettings()):
@@ -593,7 +667,7 @@ $('export').onclick=()=>{
     }catch{
       if(!modal.open||$('exportNote')!==thisDialog)return;
       $('exportNote').textContent='書き出せませんでした。曲を短くして再度お試しください。';
-      all('.option').forEach(el=>el.disabled=false);
+      all('.option,.projectOptions button').forEach(el=>el.disabled=false);
     }
   };
 };
@@ -773,7 +847,7 @@ function createBatch(){
   container.append(accept);select(0);
 }
 async function restoreSamples(){
-  const p=project,files=Object.values(p.samples??{}).filter(v=>!sampleCache.has(v.id));
+  const p=project,files=recordings(p).map(([,s])=>s).filter(v=>!sampleCache.has(v.id));
   if(!files.length)return;
   let missing=0;
   for(const {id} of files){
@@ -781,32 +855,172 @@ async function restoreSamples(){
   }
   if(project!==p)return;
   if(missing<files.length)display(player.playing,'refresh');
-  if(missing)toast('端末に見つからないサンプルは合成音で再生します',4500);
+  if(missing)toast('録音なし。単音は合成音、マルチの欠損範囲は無音です',4500);
 }
 function soundMenu(index,focusPart=false){
-  const fx=clone(project.fx??defaultFx()),original=clone(project);
-  showDialog('音響・EQ',`<div class="dials" id="globalFx"></div>
+  let fx=clone(project.fx??defaultFx());
+  const original=clone(project);
+  showDialog('音響・EQ',`<output role="status" id="soundInfo"></output><div id="mixPresets"></div><div id="automation"></div><div class="dials" id="globalFx"></div>
   <div class="choices toggles" id="dynamics"></div>
   <div class="row partTitle"><h3>パート別の音源とEQ</h3><div class="select"><select aria-label="音響パート" id="fxTrack"></select>${ico('down')}</div></div>
-  <div id="bands" class="dials"></div>
+  <div id="tones">
+    <strong>音色</strong><small>同じフレーズを4秒試聴</small>
+    <div class="select" style="grid-column:1/-1"><select id="toneGroup" aria-label="音色の分類">
+      ${[...new Set(Object.keys(instruments).map(toneGroup))].map(name=>`<option>${name}</option>`).join('')}
+    </select>${ico('down')}</div>
+    ${toneOptions.map(({id,label,hear})=>`<button class="tool" id="${id}Tone">${label}</button>
+      <button class="tool" id="${hear}" aria-label="${label}を試聴">▶ 試聴</button>`).join('')}
+    <small id="toneHint"></small>
+  </div>
+  <div id="kickTones" hidden>
+    <strong>キック</strong><small>強弱をつけて4打試聴</small>
+    ${Object.entries({'':'既定のキック',...kickNames}).map(([id,name])=>
+      `<button class="tool" data-kick="${id}">${name}</button><button class="tool" aria-label="${name}を試聴" data-hit="${id}">▶ 試聴</button>`).join('')}
+    <small>ピアノロールの「キック」行（36）の音だけが変わります。</small>
+  </div>
+  <div id="drumKit" hidden></div><div id="bands" class="dials"></div>
   <div class="sampler"><div class="row"><strong id="sampleLabel">合成音</strong><button id="clearSample" class="tool">合成音に戻す</button></div>
-  <label class="sampleInput">単音の録音を読み込む<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" id="samplePick"></label>
+  <details id="multi"></details><label class="sampleInput">単音の録音を読み込む<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" id="samplePick"></label>
   <div class="row samplePitch"><label for="rootKey">録音の音程</label><div class="select"><select id="rootKey"></select>${ico('down')}</div><button class="tool" id="sampleLoop">ループ</button></div>
   <small id="sampleInfo" role="status">12秒・16MB以内のWAVなど。音源はこのブラウザ内に保存します。</small></div>
   <div class="tools"><button id="resetFx" class="tool">音響をリセット</button><button class="primary" id="commitFx">完了</button></div>`);
   modal.className='wide';
+  automationEditor($('automation'),project,song,index,player,()=>{silence();togglePlay()},()=>{
+    player.mix(levelsFor(project),mixSettings());persist();
+  });
   const change=()=>{project.fx=fx;player.mix(levelsFor(project),mixSettings());persist(true)};
-  sliders($('globalFx'),{width:['ステレオ幅',0,160,'%'],reverb:['リバーブ',0,100,'%'],delay:['ディレイ',0,100,'%'],sidechain:['サイドチェイン',0,100,'%']},fx,change);
-  toggles($('dynamics'),{compress:'マルチバンド圧縮',master:'自動マスタリング'},fx,change);
+  function globalControls(){
+    $('globalFx').replaceChildren();
+    $('dynamics').replaceChildren();
+    sliders($('globalFx'),{width:['ステレオ幅',0,160,'%'],reverb:['リバーブ',0,100,'%'],delay:['ディレイ',0,100,'%'],sidechain:['サイドチェイン',0,100,'%']},fx,change);
+    toggles($('dynamics'),{compress:'マルチバンド圧縮',master:'自動マスタリング'},fx,change);
+  }
+  globalControls();
+  function saveSound(next){
+    const status=$('soundInfo');
+    try{
+      validate(structuredClone(next));
+      if(!versions.restore(project,next))throw Error(versions.message);
+      status.textContent='';
+      return true;
+    }catch(e){
+      status.textContent=e.message;
+      status.scrollIntoView({block:'nearest'});
+      return false;
+    }
+  }
+  mixPresets($('mixPresets'),()=>project.fx,value=>{
+    const next={...project,fx:value};
+    if(value===undefined)delete next.fx;
+    if(!saveSound(next))return false;
+    if(value===undefined)delete project.fx;
+    else project.fx=value;
+    fx=value??defaultFx();
+    globalControls();choose();applyMix();persist();
+    return true;
+  },()=>{silence();togglePlay()});
   const chooser=$('fxTrack'),root=$('rootKey'),loop=$('sampleLoop'),picker=$('samplePick');
   for(let i=0;i<partCount(project.config);i++)chooser.append(new Option(tracks[i][0],i));
   for(let n=0;n<128;n++)root.append(new Option(keyLabel({key:n%12,minor:false}).split(' ')[0]+(Math.floor(n/12)-1),n));
+  let stopPreview,playingButton;
+  function silence(){
+    stopPreview?.();
+    if(playingButton){
+      playingButton.textContent='▶ 試聴';
+      playingButton.setAttribute('aria-label',playingButton.dataset.listen);
+    }
+    stopPreview=playingButton=null;
+  }
+  function showStop(button){
+    playingButton=button;
+    button.dataset.listen=button.getAttribute('aria-label');
+    button.setAttribute('aria-label','試聴を停止');
+    button.textContent='■ 停止';
+  }
+  const category=$('toneGroup');
+  function filterTones(){
+    silence();
+    for(const {id,hear} of toneOptions){
+      $(id+'Tone').hidden=$(hear).hidden=id!=='default'&&toneGroup(id)!==category.value;
+    }
+  }
+  category.onchange=filterTones;
+  for(const {id,hear} of toneOptions){
+    const tone=id==='default'?undefined:id;
+    const button=$(hear);
+    button.onclick=()=>{
+      const stopping=playingButton===button;
+      silence();
+      if(stopping)return;
+      stopPreview=previewTone(player,project.config,song,index,tone,silence);
+      if(stopPreview)showStop(button);
+    };
+    $(id+'Tone').onclick=()=>{
+      if(picker.disabled)return;
+      if(project.samples)delete project.samples[index];
+      setInstrument(project.config,index,tone);
+      choose();rerender();
+    };
+  }
+  for(const button of all('[data-kick]')){
+    button.onclick=()=>{
+      if(picker.disabled)return;
+      setKick(project.config,index,button.dataset.kick);
+      choose();rerender();
+    };
+  }
+  for(const button of all('[data-hit]')){
+    button.onclick=()=>{
+      const stopping=playingButton===button;
+      silence();
+      if(stopping)return;
+      const c={...project.config,kickTones:{...project.config.kickTones}};
+      setKick(c,index,button.dataset.hit);
+      const notes=[1,.55,.82,1].map((velocity,n)=>({track:index,note:36,velocity,beat:n*c.bpm/120,length:.25}));
+      stopPreview=playPreview(player,renderTrack(c,notes,index,32000,67200),32000,silence);
+      showStop(button);
+    };
+  }
   function choose(){
+    silence();
     chooser.value=index;
     $('bands').replaceChildren();
     sliders($('bands'),[['低域',-12,12,' dB'],['中域',-12,12,' dB'],['高域',-12,12,' dB']],fx.eq[index],change);
     const v=project.samples?.[index];
-    $('sampleLabel').textContent=v?.name??'合成音';
+    $('kickTones').hidden=!!v||!drumPart(project.config,index);
+    $('drumKit').hidden=$('kickTones').hidden;
+    if(!$('drumKit').hidden)kitEditor($('drumKit'),project,song,index,player,silence,
+      (button,stop)=>{stopPreview=stop;showStop(button)},next=>{
+        if(picker.disabled)return;
+        if(!saveSound(next))return;
+        setKit(project.config,index,next.config.drumKits?.[index]);
+        choose();rerender();
+      });
+    for(const b of all('[data-kick]'))press(b,b.dataset.kick===(project.config.kickTones?.[index]??''));
+    const tone=project.config.instruments?.[index];
+    category.value=toneGroup(tone);
+    filterTones();
+    $('tones').hidden=!canUseInstrument(project.config,index);
+    const empty=!song.events.some(e=>e.track===index);
+    for(const {id,hear} of toneOptions){
+      press($(id+'Tone'),!v&&id===(tone??'default'));
+      $(hear).disabled=empty;
+    }
+    $('toneHint').textContent=v?'音色を選ぶと録音の割り当てが外れます。':'音符はそのまま、音色だけを変更します。';
+    zoneEditor($('multi'),v,player,sampleCache,next=>{
+      const p=clone(project);
+      setKit(p.config,index);
+      setKick(p.config,index);
+      setInstrument(p.config,index);
+      p.samples??={};
+      if(next)p.samples[index]=next;
+      else delete p.samples[index];
+      if(!versions.restore(project,p))throw new Error(versions.message);
+      project.config=p.config;project.samples=p.samples;
+      choose();rerender();
+    });
+    root.disabled=loop.disabled=!!v?.zones;
+    $('sampleLabel').textContent=v?.zones?'マルチ録音 × '+v.zones.length:v?.name??instruments[tone]?.label??'合成音';
     $('clearSample').hidden=!v;
     root.value=v?.root??60;press(loop,!!v?.loop);
     picker.value='';
@@ -831,6 +1045,9 @@ function soundMenu(index,focusPart=false){
       const id=await storeSample(decoded);
       if(!modal.open||!picker.isConnected)return;
       sampleCache.set(id,decoded);
+      setKit(project.config,i);
+      setKick(project.config,i);
+      setInstrument(project.config,i);
       project.samples??={};
       project.samples[i]={id,name:file.name,root:+root.value,loop:loop.getAttribute('aria-pressed')==='true'};
       choose();rerender();info.textContent='録音を適用しました。録音の音程を合わせてください。';
@@ -838,9 +1055,12 @@ function soundMenu(index,focusPart=false){
     finally{picker.disabled=chooser.disabled=false;picker.value=''}
   };
   $('commitFx').onclick=()=>modal.close();
-  modal.addEventListener('close',()=>{remember(original);persist()},{once:true});
+  modal.addEventListener('close',()=>{silence();remember(original);persist()},{once:true});
   $('resetFx').onclick=()=>{project.fx=defaultFx();player.mix(levelsFor(project),mixSettings());modal.close();toast('音響と全パートのEQをリセットしました')};
-  if(focusPart)chooser.scrollIntoView({block:'center'});
+  if(focusPart){
+    const target=!$('kickTones').hidden?$('kickTones'):$('tones').hidden?chooser:$('tones');
+    target.scrollIntoView({block:'center'});
+  }
 }
 
 
@@ -908,7 +1128,9 @@ function stemMenu(){
     <button id="exportPart" class="primary">書き出す</button>
     <small id="stemStatus" role="status">モノラル・44.1 kHz / 16 bit。ミュートやソロに関係なく、音量調整・EQ・エフェクト適用前の音を出力します。</small>`);
   const select=$('partExport'),btn=$('exportPart');
-  const ids=[...new Set(song.events.map(e=>e.track))].sort((a,b)=>a-b);
+  const active=new Set(song.events.map(e=>e.track));
+  if(project.config.transitions?.length)active.add(3);
+  const ids=[...active].sort((a,b)=>a-b);
   for(const i of ids)select.append(new Option(tracks[i][0],i));
   select.append(new Option(`全${ids.length}パート ZIP（約${Math.ceil(song.duration*88200*ids.length/1e6)} MB）`,'all'));
   readyForExport(btn);
