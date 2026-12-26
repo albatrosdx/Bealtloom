@@ -24,3 +24,12 @@ test('reject malformed, excess and hanging notes',async()=>{
   for(const input of [smf([0,144,60,88]),smf([0,144,60,255]),smf([0x83,0x80,0,144,60,88]),{size:5000000},
     smf(Array.from({length:25},(_,i)=>[0,255,33,1,i,0,144,60,80]).flat())])await assert.rejects(readMidi(input));
 });
+test('report variable tempo and reject validly framed excess before opening',async()=>{
+  const tempo=[0,255,81,3,7,161,32];
+  const r=await readMidi(smf([...tempo,0,144,60,80,24,255,81,3,6,0,0,24,128,60,0]));
+  assert.equal(r.project.config.bpm,120);
+  assert.match(r.midi,/途中のテンポ変更/);
+  const ports=Array.from({length:25},(_,i)=>[0,255,33,1,i,0,144,60,80]).flat();
+  await assert.rejects(readMidi(smf(ports)),/24パート/);
+  await assert.rejects(readMidi(smf([0x83,0x80,0,144,60,88])),/96小節/);
+});

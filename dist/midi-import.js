@@ -47,7 +47,7 @@ export async function readMidi(file){
       if(!running){
         check([255,240,247].includes(status));
         const type=status===255?byte():-1,len=vlq(),next=pos+len;
-        check(next<=end);
+        check(next<=end&&type<128);
         if(type===47){check(!len&&next===end);finished=true}
         else if(type===81){
           check(len===3);
@@ -56,7 +56,7 @@ export async function readMidi(file){
         }else if(type===88){
           check(len===4&&bytes[pos]&&bytes[pos+1]<8);
           if(bytes[pos]!==4||bytes[pos+1]!==2)warnings.add('拍子を4/4に置換');
-        }else if(type===33){check(len===1);port=byte()}
+        }else if(type===33){check(len===1);port=byte();check(port<128)}
         else warnings.add(type<0?'SysExを除外':'曲名・調号などメタ情報を除外');
         pos=next;continue;
       }
@@ -79,7 +79,7 @@ export async function readMidi(file){
         const row=queue.shift();
         if(!queue.length)held.delete(key);
         const length=tick/ppq-row[0];
-        if(length<.001)warnings.add('極短音を0.001拍に延長');
+        if(length<.001-1e-8)warnings.add('極短音を0.001拍に延長');
         row[1]=Math.max(length,.001);
         duration+=row[1];check(duration<=24000,'音符の合計長が24,000拍を超えています。');
         ticks=Math.max(ticks,(row[0]+row[1])*ppq);
