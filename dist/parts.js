@@ -16,6 +16,7 @@ export function duplicatePart(project,song,from,to){
   c.copies[to]=structuredClone(c.copies[from]??{
     voice:from,variation:c.variations[from],keys,rows:notes.map(e=>keys.map(k=>e[k]))
   });
+  setPiano(c,to,c.instruments?.[from]==='piano');
   p.volumes[to]=p.volumes[from];
   p.muted[to]=p.muted[from];
   if(p.fx)p.fx.eq[to]=p.fx.eq[from].slice();
@@ -51,4 +52,18 @@ export function editParts(project,ids,{volume,muted}){
     }
   }
   return p;
+}
+
+export function canUsePiano(config,i){
+  return ![3,8,17,19,23].includes(config.copies?.[i]?.voice??i);
+}
+
+export function setPiano(config,i,on){
+  if(on){
+    config.instruments??={};
+    config.instruments[i]='piano';
+  }else if(config.instruments){
+    delete config.instruments[i];
+    if(!Object.keys(config.instruments).length)delete config.instruments;
+  }
 }

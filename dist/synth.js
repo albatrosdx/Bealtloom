@@ -1,3 +1,4 @@
+import {renderPiano} from './piano.js';
 import {renderVoice} from './voices.js';
 import {canPlay,renderSample} from './sampler.js';
 import {styles} from './styles.js';
@@ -247,6 +248,7 @@ function renderCore(config, events, track, sampleRate, frames) {
 // spans a tempo change can occupy a different number of these logical beats.
 // Apply the precise stop once, after each core renderer's own ambience.
 export function renderTrack(config, events, track, sampleRate, frames, sample) {
+  const piano=config.instruments?.[track]==='piano';
   const copy=config.copies?.[track];
   if(copy){
     const {voice,variation}=copy,variations=config.variations.slice();
@@ -257,7 +259,7 @@ export function renderTrack(config, events, track, sampleRate, frames, sample) {
     track=voice;
   }
   const recorded=canPlay(sample);
-  if(!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames);
+  if(!piano&&!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames);
   const spb=sampleRate*60/config.bpm;
   const cuts=new Map(), notes=[];
   for(const e of events){
@@ -267,9 +269,10 @@ export function renderTrack(config, events, track, sampleRate, frames, sample) {
   if(!notes.length)return new Float32Array(frames);
   const core=config.pro?{...config,genre:styles[config.genre]?.base??config.genre}:config;
   const out=recorded ? renderSample(config,notes,track,sampleRate,frames,sample)
+    : piano ? renderPiano(notes,sampleRate,frames,spb)
     : track<9 ? renderCore(core,notes,track,sampleRate,frames)
     : renderVoice(config,notes,track,sampleRate,frames);
-  if(recorded||track>=9){
+  if(piano||recorded||track>=9){
     // Control coincident chord transients and remove DC from imported PCM.
     const pole=lp(sampleRate,12);
     let bias=0;

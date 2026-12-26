@@ -46,7 +46,7 @@ function validate(p){
   check(validProject(p)&&short(p.title,128),'曲の設定・音符・ミキサーの内容を確認してください。');
   const c=p.config,n=p.volumes.length;
   // Extend this allowlist only once validProject checks the new config field.
-  fields(c,['genre','mood','key','minor','bpm','complexity','bars','seed','variations','layers','pro','personality','moves','copies','automation']);
+  fields(c,['genre','mood','key','minor','bpm','complexity','bars','seed','variations','layers','pro','personality','moves','copies','automation','instruments']);
   check(n===p.muted.length&&n===c.variations.length&&variation(c.seed)&&c.variations.every(variation));
   if(!isArcade(c.genre))check(n===5&&lengths.includes(c.bars));
   else check(c.pro||arcadeGenres.includes(c.genre));

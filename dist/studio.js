@@ -1,3 +1,5 @@
+import {canUsePiano,setPiano} from './parts.js';
+import {previewTone} from './tone-preview.js';
 import {pianoRoll} from './piano-roll.js';
 import {barPreview} from './bar-preview.js';
 import {timedAutomation} from './automation.js';
@@ -137,6 +139,7 @@ function buildSettings(){
   $('backing').onclick=()=>{
     const next=clone(project);
     for(let i=1;i<partCount(next.config);i++)next.config.variations[i]=(next.config.variations[i]+1+60*rnd(0,99999))%1800000000;
+    for(let i=1;i<partCount(next.config);i++)if(!canUsePiano({},i))setPiano(next.config,i,false);
     if(next.config.copies)for(let i=1;i<partCount(next.config);i++)delete next.config.copies[i];
     next.solo=-1;
     replace(next,player.playing,'refresh');
@@ -249,7 +252,7 @@ function showSettings(){
   paint($('complexity'));paint($('tempo'));durationLabel();
 }
 function loadSettings(){
-  const {variations,seed,copies,automation,...rest}=project.config;
+  const {variations,seed,copies,automation,instruments,...rest}=project.config;
   draft=clone(rest);
   if(isArcade(rest.genre)&&rest.layers===undefined)draft.layers=0;
   showSettings();
@@ -272,6 +275,7 @@ function buildTracks(){
     };
     tag.querySelector('.regen').onclick=()=>{
       const next=clone(project);
+      if(!canUsePiano({},i))setPiano(next.config,i,false);
       if(next.config.copies)delete next.config.copies[i];
       // Advance the signature pattern of each part, even after an undo.
       next.config.variations[i]=(project.config.variations[i]+1+rnd(0,99999)*60)%1800000000;
@@ -353,8 +357,11 @@ function applyMix(){
   chartSet=charts(project,song,levels);
   energyGraph(levels);
   tracks.slice(0,levels.length).forEach(([name],i)=>{
+    const patch=$('labels').children[i].querySelector('.patch');
+    patch.title=name+'の音源とEQ'+(project.config.instruments?.[i]?'（グランドピアノ）':'');
+    patch.setAttribute('aria-label',patch.title);
     const silent=levels[i]===0,btn=$('labels').children[i].querySelector('.mute');
-    $('labels').children[i].classList.toggle('sampled',!!project.samples?.[i]);
+    $('labels').children[i].classList.toggle('sampled',!!project.samples?.[i]||!!project.config.instruments?.[i]);
     press(btn,silent);
     setIcon(btn,silent?'mute':'speaker',name+(silent?'のミュートを解除':'をミュート'));
     $('rolls').children[i].classList.toggle('silent',silent);
@@ -562,7 +569,7 @@ $('guide').onclick=()=>showDialog('スタジオの使い方',
   '<p><strong>繰り返して聴く</strong>開始と終了の小節を選ぶと両端を含めて繰り返します。「全曲」で曲全体に戻し、「ループ ON」で解除します。書き出しは常に全曲です。</p>'+
   '<p><strong>ピークを確認する</strong>「ミキサー」で音割れ注意が出たら、パート音量を下げて「警告を解除」し、もう一度聴いてください。</p>'+
   '<p><strong>曲を比べる</strong>「3曲を比較」で候補をまとめて作り、A・B・Cで試聴します。「伴奏だけ変更」でメロディを保ったまま再編曲できます。</p>'+
-  '<p><strong>音色を変える</strong>楽器名を押すと単音録音の読込とEQが開きます。「音響・EQ」で自動マスタリングや残響を調整できます。</p>'+
+  '<p><strong>音色を変える</strong>楽器名を押すとピアノの選択・試聴、単音録音の読込とEQが開きます。「音響・EQ」で自動マスタリングや残響を調整できます。</p>'+
   '<p><strong>保存する</strong>編集した曲はこのブラウザに自動保存されます。「履歴」で過去の状態を復元できます。残しておきたい曲は「保存」でライブラリに追加してください。端末に残すときは「書き出し」を使ってください。</p>'+
   '<small>スペースキーで再生・停止、Ctrl / ⌘ + Z で元に戻せます。音楽の生成と録音サンプルの保存は端末内で行います。</small>');
 
@@ -810,6 +817,12 @@ function soundMenu(index,focusPart=false){
   showDialog('音響・EQ',`<div id="automation"></div><div class="dials" id="globalFx"></div>
   <div class="choices toggles" id="dynamics"></div>
   <div class="row partTitle"><h3>パート別の音源とEQ</h3><div class="select"><select aria-label="音響パート" id="fxTrack"></select>${ico('down')}</div></div>
+  <div id="tones">
+    <strong>音色</strong><small>同じフレーズを4秒試聴</small>
+    <button class="tool" id="defaultTone">既定の音色</button><button class="tool" id="hearDefault">▶ 試聴</button>
+    <button class="tool" id="pianoTone">グランドピアノ</button><button class="tool" id="hearPiano">▶ 試聴</button>
+    <small id="toneHint"></small>
+  </div>
   <div id="bands" class="dials"></div>
   <div class="sampler"><div class="row"><strong id="sampleLabel">合成音</strong><button id="clearSample" class="tool">合成音に戻す</button></div>
   <label class="sampleInput">単音の録音を読み込む<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" id="samplePick"></label>
@@ -817,7 +830,7 @@ function soundMenu(index,focusPart=false){
   <small id="sampleInfo" role="status">12秒・16MB以内のWAVなど。音源はこのブラウザ内に保存します。</small></div>
   <div class="tools"><button id="resetFx" class="tool">音響をリセット</button><button class="primary" id="commitFx">完了</button></div>`);
   modal.className='wide';
-  automationEditor($('automation'),project,song,index,player,togglePlay,()=>{
+  automationEditor($('automation'),project,song,index,player,()=>{silence();togglePlay()},()=>{
     player.mix(levelsFor(project),mixSettings());persist();
   });
   const change=()=>{project.fx=fx;player.mix(levelsFor(project),mixSettings());persist(true)};
@@ -826,12 +839,40 @@ function soundMenu(index,focusPart=false){
   const chooser=$('fxTrack'),root=$('rootKey'),loop=$('sampleLoop'),picker=$('samplePick');
   for(let i=0;i<partCount(project.config);i++)chooser.append(new Option(tracks[i][0],i));
   for(let n=0;n<128;n++)root.append(new Option(keyLabel({key:n%12,minor:false}).split(' ')[0]+(Math.floor(n/12)-1),n));
+  let stopPreview,playingButton;
+  function silence(){
+    stopPreview?.();
+    if(playingButton)playingButton.textContent='▶ 試聴';
+    stopPreview=playingButton=null;
+  }
+  for(const piano of [false,true]){
+    const button=$(piano?'hearPiano':'hearDefault');
+    button.onclick=()=>{
+      const stopping=playingButton===button;
+      silence();
+      if(stopping)return;
+      stopPreview=previewTone(player,project.config,song,index,piano,silence);
+      if(stopPreview){playingButton=button;button.textContent='■ 停止'}
+    };
+    $(piano?'pianoTone':'defaultTone').onclick=()=>{
+      if(picker.disabled)return;
+      if(project.samples)delete project.samples[index];
+      setPiano(project.config,index,piano);
+      choose();rerender();
+    };
+  }
   function choose(){
+    silence();
     chooser.value=index;
     $('bands').replaceChildren();
     sliders($('bands'),[['低域',-12,12,' dB'],['中域',-12,12,' dB'],['高域',-12,12,' dB']],fx.eq[index],change);
     const v=project.samples?.[index];
-    $('sampleLabel').textContent=v?.name??'合成音';
+    const piano=project.config.instruments?.[index]==='piano';
+    $('tones').hidden=!canUsePiano(project.config,index);
+    press($('pianoTone'),piano);press($('defaultTone'),!piano&&!v);
+    $('hearDefault').disabled=$('hearPiano').disabled=!song.events.some(e=>e.track===index);
+    $('toneHint').textContent=v?'音色を選ぶと録音の割り当てが外れます。':'音符はそのまま、音色だけを変更します。';
+    $('sampleLabel').textContent=v?.name??(piano?'グランドピアノ':'合成音');
     $('clearSample').hidden=!v;
     root.value=v?.root??60;press(loop,!!v?.loop);
     picker.value='';
@@ -856,6 +897,7 @@ function soundMenu(index,focusPart=false){
       const id=await storeSample(decoded);
       if(!modal.open||!picker.isConnected)return;
       sampleCache.set(id,decoded);
+      setPiano(project.config,i,false);
       project.samples??={};
       project.samples[i]={id,name:file.name,root:+root.value,loop:loop.getAttribute('aria-pressed')==='true'};
       choose();rerender();info.textContent='録音を適用しました。録音の音程を合わせてください。';
@@ -863,9 +905,12 @@ function soundMenu(index,focusPart=false){
     finally{picker.disabled=chooser.disabled=false;picker.value=''}
   };
   $('commitFx').onclick=()=>modal.close();
-  modal.addEventListener('close',()=>{remember(original);persist()},{once:true});
+  modal.addEventListener('close',()=>{silence();remember(original);persist()},{once:true});
   $('resetFx').onclick=()=>{project.fx=defaultFx();player.mix(levelsFor(project),mixSettings());modal.close();toast('音響と全パートのEQをリセットしました')};
-  if(focusPart)chooser.scrollIntoView({block:'center'});
+  if(focusPart){
+    const target=$('tones').hidden?chooser:$('tones');
+    target.scrollIntoView({block:'center'});
+  }
 }
 
 
