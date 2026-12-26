@@ -1,0 +1,6 @@
+.trackbar{flex-wrap:wrap;row-gap:5px}
+#saveWarning,#historyStatus{color:#ffca82;font-size:.84rem;line-height:1.5}
+#content .historyFilter{display:flex;align-items:center;gap:8px;margin:16px 0}
+#content .historyFilter input{width:18px;height:18px;margin:0;accent-color:var(--purple)}
+#versions .version{justify-content:space-between;white-space:nowrap}
+#versions .version span{min-width:0;white-space:normal;overflow-wrap:anywhere}

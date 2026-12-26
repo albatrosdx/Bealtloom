@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="production.css">
+  <link rel="stylesheet" href="history.css">
   <script type="module" src="studio.js"></script>
 </head>
 <body>
@@ -171,12 +172,14 @@
           <h2><i data-icon="layers"></i>トラック</h2>
           <span id="partStats"></span>
           <div class="tools">
+            <button id="history" class="tool" title="自動保存の履歴">履歴</button>
             <button id="undo" class="icon" title="元に戻す" aria-label="元に戻す" disabled><i data-icon="undo"></i></button>
             <button id="redo" class="icon" title="やり直す" aria-label="やり直す" disabled><i data-icon="redo"></i></button>
             <span class="sep"></span>
             <button id="mixer" class="tool" aria-pressed="false"><i data-icon="mix"></i>ミキサー</button>
           </div>
         </div>
+        <p id="saveWarning" role="alert" hidden></p>
         <div id="trackfilter" class="choices" role="group" aria-label="パートの表示"></div>
         <div id="scroller"><div id="arranger">
           <div id="labels"></div>
