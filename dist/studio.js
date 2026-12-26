@@ -530,7 +530,7 @@ $('undo').onclick=()=>restore(undo,redo);
 $('redo').onclick=()=>restore(redo,undo);
 
 const modal=$('dialog');
-const beatLab={read:()=>({project,song}),player,refreshLoop:()=>refreshLoop(),togglePlay,showDialog,
+const beatLab={read:()=>({project,song}),player,refreshLoop:()=>refreshLoop(),togglePlay,showDialog:partDialog,
   commit(next,track){
     if(equal(next,project))return;
     validate(next);
@@ -538,15 +538,15 @@ const beatLab={read:()=>({project,song}),player,refreshLoop:()=>refreshLoop(),to
     replace(next,player.playing,track);
   }
 };
-$('partEdit').onclick=()=>partMenu(project,song,showDialog,commitParts,i=>pianoRoll(i,showDialog,{
+$('partEdit').onclick=()=>partMenu(project,song,showDialog,commitParts,i=>pianoRoll(i,partDialog,{
   read:()=>({project,song}),player,refreshLoop,togglePlay,
   commit:(next,track)=>replace(next,player.playing,track),
   back:()=>restore(undo,redo),forward:()=>restore(redo,undo)
 }),i=>
-  barPreview(project,song,showDialog,player,activeSamples(),commitParts,i),
-  mode=>arranger(mode,project,song,showDialog,player,activeSamples(),commitParts,next=>versions.save(next,true)),
+  barPreview(project,song,partDialog,player,activeSamples(),commitParts,i),
+  mode=>arranger(mode,project,song,partDialog,player,activeSamples(),commitParts,next=>versions.save(next,true)),
   {steps:()=>steps(beatLab),fx:()=>transitionEditor(beatLab)},
-  i=>phraseMenu(project,song,showDialog,player,activeSamples(),i,(next,target)=>{
+  i=>phraseMenu(project,song,partDialog,player,activeSamples(),i,(next,target)=>{
     if(!versions.restore(project,next))throw new Error(versions.message);
     commitParts(next,'フレーズを挿入しました',target);
   }));
@@ -562,7 +562,17 @@ function commitParts(next,message,target,playing=player.playing){
   }
   toast(message+'（元に戻す可）');
 }
+function partDialog(title,markup){
+  showDialog(title,markup);
+  $('partBack').hidden=false;
+  $('partBack').onclick=()=>{
+    // Let each editor stop its preview and restore transport before reopening.
+    modal.addEventListener('close',()=>$('partEdit').click(),{once:true});
+    modal.close();
+  };
+}
 function showDialog(title,markup){
+  $('partBack').hidden=true;
   modal.className='';modal.scrollTop=0;
   $('modalTitle').textContent=title;
   $('content').innerHTML=markup;
@@ -600,10 +610,11 @@ $('guide').onclick=()=>showDialog('スタジオの使い方',
   '<p><strong>同じ曲の音数を変える</strong>音ゲーでは「多め」でバイオリン、シンセ、弦楽合奏、パーカッションを追加します。「密集」で9パートの刻みが増え、「フル」では最大24パートを使い分けます。「標準」に戻すと元の5パートで再生できます。</p>'+
   '<p><strong>パートを変える</strong>各トラックの '+ico('reroll')+' で、そのパートだけ再生成します。スピーカーで消音、「ミキサー」で音量調整やソロ再生ができます。</p>'+
   '<p><strong>まとめて編集する</strong>「パート編集」で複数パートの音量・ミュートを変更できます。「複製」では既存の枠を選び、音符と設定を上書きします。どちらも一度で元に戻せます。</p>'+
+  '<p><strong>曲を編集する</strong>「パート編集」でコード進行や曲構成を変え、ヒューマナイズの前後を聴き比べられます。ドラムステップ、場面転換 FX、フレーズの保存と挿入もここから開けます。「書き出し」でプロジェクトやMIDIを読み込めます。</p>'+
   '<p><strong>繰り返して聴く</strong>開始と終了の小節を選ぶと両端を含めて繰り返します。「全曲」で曲全体に戻し、「ループ ON」で解除します。書き出しは常に全曲です。</p>'+
   '<p><strong>ピークを確認する</strong>「ミキサー」で音割れ注意が出たら、パート音量を下げて「警告を解除」し、もう一度聴いてください。</p>'+
   '<p><strong>曲を比べる</strong>「3曲を比較」で候補をまとめて作り、A・B・Cで試聴します。「伴奏だけ変更」でメロディを保ったまま再編曲できます。</p>'+
-  '<p><strong>音色を変える</strong>楽器名を押すとピアノなど4音色、ドラムではキックを試聴して選べます。録音の読み込みとEQもここで行います。「音響・EQ」で自動マスタリングや残響を調整できます。</p>'+
+  '<p><strong>音色を変える</strong>楽器名を押すと15音色、ドラムではキックとキットを試聴できます。「音響・EQ」でマルチ録音や音質プリセットも選べます。</p>'+
   '<p><strong>保存する</strong>編集した曲はこのブラウザに自動保存されます。「履歴」で過去の状態を復元できます。残しておきたい曲は「保存」でライブラリに追加してください。端末に残すときは「書き出し」を使ってください。</p>'+
   '<small>スペースキーで再生・停止、Ctrl / ⌘ + Z で元に戻せます。音楽の生成と録音サンプルの保存は端末内で行います。</small>');
 
@@ -1117,7 +1128,9 @@ function stemMenu(){
     <button id="exportPart" class="primary">書き出す</button>
     <small id="stemStatus" role="status">モノラル・44.1 kHz / 16 bit。ミュートやソロに関係なく、音量調整・EQ・エフェクト適用前の音を出力します。</small>`);
   const select=$('partExport'),btn=$('exportPart');
-  const ids=[...new Set(song.events.map(e=>e.track))].sort((a,b)=>a-b);
+  const active=new Set(song.events.map(e=>e.track));
+  if(project.config.transitions?.length)active.add(3);
+  const ids=[...active].sort((a,b)=>a-b);
   for(const i of ids)select.append(new Option(tracks[i][0],i));
   select.append(new Option(`全${ids.length}パート ZIP（約${Math.ceil(song.duration*88200*ids.length/1e6)} MB）`,'all'));
   readyForExport(btn);

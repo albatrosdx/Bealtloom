@@ -83,7 +83,7 @@ function harmonic(project,song,player){
 
 function structure(project,song){
   const order=song.sections.map((s,i)=>i);
-  $('arrBody').innerHTML=`<small>見出しをドラッグ、または ↑ ↓ ボタンで移動。ループは小節番号を維持。分断される長音は区間末で切ります。</small><div id="sectionList"></div>`;
+  $('arrBody').innerHTML=`<small>見出しをドラッグ、または ↑ ↓ ボタンで移動。ループは小節番号を維持。分断される長音と場面転換 FX は区間末で切ります。</small><div id="sectionList"></div>`;
   const list=$('sectionList');
   function shift(i,j){
     if(j<0||j>=order.length||i===j)return;

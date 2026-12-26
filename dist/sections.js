@@ -80,6 +80,18 @@ export function reorder(project,song,order){
   c.sectionOrder=order.map(i=>c.sectionOrder?.[i]??i);
   if(c.sectionOrder.every((v,i)=>v===i))delete c.sectionOrder;
   if(c.chords)c.chords=Object.fromEntries(Object.entries(c.chords).map(([i,p])=>[bars.indexOf(+i),p]));
+  // FX and edited notes are already in display order, including imported MIDI,
+  // pasted phrases and step edits. Move once at commit, never during playback.
+  if(c.transitions)c.transitions=c.transitions.map(e=>{
+    const row=move(e);
+    // The FX editor requires a quarter-beat minimum. Keep that final sliver
+    // inside the same section, even when a cut falls just after the attack.
+    if(row.length<.25){
+      row.beat=row.beat+row.length-.25;
+      row.length=.25;
+    }
+    return row;
+  }).sort(byTime);
   for(const {keys,rows} of Object.values(c.copies??{})){
     for(const row of rows){
       const e=move(Object.fromEntries(keys.map((k,j)=>[k,row[j]])));
