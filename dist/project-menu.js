@@ -1,3 +1,4 @@
+import {recordings} from './zones.js';
 import {projectBlob,readProject} from './project-file.js';
 import {importSamples,loadSample} from './sample-store.js';
 import {partCount,tracks} from './project.js';
@@ -23,9 +24,9 @@ export function bindProjectMenu({showDialog,project,sampleCache,downloadable,pre
       '<strong id="fileTitle"></strong>音符・生成設定・ミックスを再編集用のJSONに保存します。履歴や別の曲は含みません。<div id="fileSamples"></div>','保存する');
     $('fileTitle').textContent=project.title;
     const list=$('fileSamples'),choices=new Map();
-    const samples=Object.entries(project.samples??{}).filter(([i])=>+i<project.volumes.length);
+    const samples=recordings(project).filter(([i])=>+i<project.volumes.length);
     if(samples.length){
-      list.textContent='同梱する録音を選択（未選択の録音は移行先で合成音になります）';
+      list.textContent='同梱する録音を選択（未選択の範囲は除外、全て外すと合成音）';
       status.textContent='録音を確認中…';
     }
     for(const [,s] of samples){
@@ -76,9 +77,9 @@ export function bindProjectMenu({showDialog,project,sampleCache,downloadable,pre
       if(!active())return;
       const {project:next,bank,missing,notes,legacy}=result,c=next.config;
       preview.textContent=`${next.title} ／ ${c.bars}小節・${partCount(c)}パート・${notes}音・録音${bank.size}件${legacy?'（自動保存）':''}`;
-      status.textContent=(missing.length?'録音が含まれていないため合成音になります。'+missing.join('、')+'。 ':'')+
+      status.textContent=(missing.length?'未同梱の範囲は除外し、全て外れたパートは合成音になります。'+missing.join('、')+'。 ':'')+
         '編集中の曲は履歴に残し、開いた曲に切り替えます。';
-      confirm.textContent=missing.length?'合成音で開く':'開く';
+      confirm.textContent=missing.length?'未同梱分を除いて開く':'開く';
       confirm.disabled=false;
       confirm.onclick=async()=>{
         picker.disabled=confirm.disabled=true;
@@ -87,7 +88,7 @@ export function bindProjectMenu({showDialog,project,sampleCache,downloadable,pre
         try{
           batch=await importSamples(bank);
           if(!active())return batch.rollback();
-          for(const s of Object.values(target.samples??{}))s.id=batch.ids.get(s.id);
+          for(const [,s] of recordings(target))s.id=batch.ids.get(s.id);
           prepare(target);
         }catch(e){
           status.textContent=e.message;

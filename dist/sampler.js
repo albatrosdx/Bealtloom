@@ -1,3 +1,4 @@
+import {selectZone} from './zones.js';
 // The host decodes recordings to mono PCM and stores them separately from
 // the score. Each note starts from the same attack at its transposed rate.
 // Optional sustain loops crossfade two middle portions of the recording,
@@ -5,6 +6,7 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 export function canPlay(sample){
+  if(Array.isArray(sample?.zones))return true;
   return sample?.data instanceof Float32Array && sample.data.length>1 &&
     Number.isFinite(sample.rate) && sample.rate>0 &&
     Number.isFinite(sample.root) && sample.root>=0 && sample.root<=127;
@@ -38,8 +40,18 @@ function read(data,p){
   return data[i]+(p-i)*(data[i+1]-data[i]);
 }
 
-export function renderSample(config,events,track,rate,frames,sample){
-  const out=new Float32Array(frames);
+export function renderSample(config,events,track,rate,frames,sample,out=new Float32Array(frames)){
+  if(sample?.zones){
+    const groups=new Map();
+    for(const e of events){
+      const z=selectZone(sample.zones,e);
+      if(!z)continue;
+      if(!groups.has(z))groups.set(z,[]);
+      groups.get(z).push(e);
+    }
+    for(const [z,notes] of groups)renderSample(config,notes,track,rate,frames,z,out);
+    return out;
+  }
   if(!canPlay(sample))return out;
   const bank=octaveBank(sample.data);
   const spb=rate*60/config.bpm;

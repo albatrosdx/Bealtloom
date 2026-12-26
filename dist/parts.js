@@ -22,7 +22,7 @@ export function duplicatePart(project,song,from,to){
   p.volumes[to]=p.volumes[from];
   p.muted[to]=p.muted[from];
   if(p.fx)p.fx.eq[to]=p.fx.eq[from].slice();
-  if(p.samples?.[from])p.samples[to]={...p.samples[from]};
+  if(p.samples?.[from])p.samples[to]=structuredClone(p.samples[from]);
   else if(p.samples)delete p.samples[to];
   return p;
 }

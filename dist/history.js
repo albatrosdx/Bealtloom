@@ -1,3 +1,4 @@
+import {validSample} from './zones.js';
 import {drumPart,kickNames} from './kick.js';
 import {canUseInstrument,instruments} from './parts.js';
 import {validAutomation} from './automation.js';
@@ -47,7 +48,7 @@ export function validProject(p){
     ![fx.reverb,fx.delay,fx.sidechain].every(n=>integer(n,0,100))||
     !list(fx.eq,count,row=>Array.isArray(row)&&row.length===3&&row.every(n=>integer(n,-12,12)))))return false;
   return p.samples===undefined||(record(p.samples)&&Object.entries(p.samples).every(([i,s])=>
-    integer(+i,0,tracks.length-1)&&typeof s?.id==='string'&&typeof s.name==='string'&&integer(s.root,0,127)&&flag(s.loop)));
+    integer(+i,0,tracks.length-1)&&validSample(s)));
 }
 
 export const sameTake=(a,b)=>a.config.seed===b.config.seed&&a.config.genre===b.config.genre;

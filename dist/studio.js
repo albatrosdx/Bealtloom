@@ -1,3 +1,5 @@
+import {activeBank,recordings} from './zones.js';
+import {zoneEditor} from './zone-editor.js';
 import {canUseInstrument,resetPartVoice,setInstrument,instruments} from './parts.js';
 import {kickNames,drumPart,setKick} from './kick.js';
 import {renderTrack} from './synth.js';
@@ -80,7 +82,7 @@ function mixSettings(){
   if(!project.fx&&!project.config.pro)return automation||wide.length?{automation,wide}:undefined;
   return {...(project.fx??defaultFx()),automation,wide,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
 }
-const activeSamples=()=>Object.fromEntries(Object.entries(project.samples??{}).filter(([,v])=>sampleCache.has(v.id)).map(([i,v])=>[i,{...sampleCache.get(v.id),root:v.root,loop:v.loop}]));
+const activeSamples=()=>activeBank(project,sampleCache);
 function fresh(){
   const c=isArcade(draft.genre)?{...settings(draft.genre),...draft,pro:true}:draft;
   const history=read('motifs',[]);
@@ -808,7 +810,7 @@ function createBatch(){
   container.append(accept);select(0);
 }
 async function restoreSamples(){
-  const p=project,files=Object.values(p.samples??{}).filter(v=>!sampleCache.has(v.id));
+  const p=project,files=recordings(p).map(([,s])=>s).filter(v=>!sampleCache.has(v.id));
   if(!files.length)return;
   let missing=0;
   for(const {id} of files){
@@ -816,7 +818,7 @@ async function restoreSamples(){
   }
   if(project!==p)return;
   if(missing<files.length)display(player.playing,'refresh');
-  if(missing)toast('端末に見つからないサンプルは合成音で再生します',4500);
+  if(missing)toast('録音なし。単音は合成音、マルチの欠損範囲は無音です',4500);
 }
 function soundMenu(index,focusPart=false){
   const fx=clone(project.fx??defaultFx()),original=clone(project);
@@ -837,7 +839,7 @@ function soundMenu(index,focusPart=false){
   </div>
   <div id="bands" class="dials"></div>
   <div class="sampler"><div class="row"><strong id="sampleLabel">合成音</strong><button id="clearSample" class="tool">合成音に戻す</button></div>
-  <label class="sampleInput">単音の録音を読み込む<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" id="samplePick"></label>
+  <details id="multi"></details><label class="sampleInput">単音の録音を読み込む<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" id="samplePick"></label>
   <div class="row samplePitch"><label for="rootKey">録音の音程</label><div class="select"><select id="rootKey"></select>${ico('down')}</div><button class="tool" id="sampleLoop">ループ</button></div>
   <small id="sampleInfo" role="status">12秒・16MB以内のWAVなど。音源はこのブラウザ内に保存します。</small></div>
   <div class="tools"><button id="resetFx" class="tool">音響をリセット</button><button class="primary" id="commitFx">完了</button></div>`);
@@ -918,7 +920,19 @@ function soundMenu(index,focusPart=false){
       $(hear).disabled=empty;
     }
     $('toneHint').textContent=v?'音色を選ぶと録音の割り当てが外れます。':'音符はそのまま、音色だけを変更します。';
-    $('sampleLabel').textContent=v?.name??instruments[tone]?.label??'合成音';
+    zoneEditor($('multi'),v,player,sampleCache,next=>{
+      const p=clone(project);
+      setKick(p.config,index);
+      setInstrument(p.config,index);
+      p.samples??={};
+      if(next)p.samples[index]=next;
+      else delete p.samples[index];
+      if(!versions.restore(project,p))throw new Error(versions.message);
+      project.config=p.config;project.samples=p.samples;
+      choose();rerender();
+    });
+    root.disabled=loop.disabled=!!v?.zones;
+    $('sampleLabel').textContent=v?.zones?'マルチ録音 × '+v.zones.length:v?.name??instruments[tone]?.label??'合成音';
     $('clearSample').hidden=!v;
     root.value=v?.root??60;press(loop,!!v?.loop);
     picker.value='';
