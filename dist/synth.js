@@ -1,3 +1,4 @@
+import {transitionPCM} from './transitions.js';
 import {customHit} from './drum-kit.js';
 import {kickPlayer} from './kick.js';
 import {renderTone} from './tones.js';
@@ -249,11 +250,6 @@ function renderCore(config, events, track, sampleRate, frames, tone, kitTones) {
   return out;
 }
 
-// Advanced scores arrive at the renderer in a uniform timebase. A rest that
-// spans a tempo change can occupy a different number of these logical beats.
-// Apply the precise stop once, after each core renderer's own ambience.
-import {transitionPCM} from './transitions.js';
-
 export function renderTrack(config,events,track,rate,frames,sample){
   if(track!==3||!config.transitions?.length)return renderPart(config,events,track,rate,frames,sample);
   const out=renderPart(config,events.filter(e=>!e.transition),track,rate,frames,sample);
@@ -263,10 +259,17 @@ export function renderTrack(config,events,track,rate,frames,sample){
     const start=Math.round(e.beat*spb),end=Math.min(frames,Math.round((e.beat+e.length)*spb));
     if(end<=start)continue;
     const pcm=transitionPCM(e.transition,rate,end-start);
-    for(let j=0;j<pcm.length;j++)out[start+j]+=pcm[j];
+    for(let j=0;j<pcm.length;j++){
+      const x=out[start+j]+pcm[j],excess=Math.abs(x)-.78;
+      out[start+j]=excess>0?Math.sign(x)*(.78+excess/(1+5*excess)):x;
+    }
   }
   return out;
 }
+
+// Advanced scores arrive at the renderer in a uniform timebase. A rest that
+// spans a tempo change can occupy a different number of these logical beats.
+// Apply the precise stop once, after each core renderer's own ambience.
 function renderPart(config, events, track, sampleRate, frames, sample) {
   const kitTones=config.drumKits?.[track];
   const tone=config.kickTones?.[track];

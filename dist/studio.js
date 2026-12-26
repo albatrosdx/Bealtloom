@@ -1,3 +1,6 @@
+import {steps} from './steps.js';
+import {transitionEditor} from './transition-editor.js';
+import {validate} from './project-file.js';
 import {mixPresets} from './mix-presets.js';
 import {kitEditor} from './kit-editor.js';
 import {setKit} from './drum-kit.js';
@@ -366,11 +369,12 @@ function applyMix(){
   tracks.slice(0,levels.length).forEach(([name],i)=>{
     const patch=$('labels').children[i].querySelector('.patch');
     const kick=project.config.kickTones?.[i];
-    const label=kick?'キック・'+kickNames[kick]:instruments[project.config.instruments?.[i]]?.label;
+    const kit=project.config.drumKits?.[i];
+    const label=[kick&&'キック・'+kickNames[kick],kit&&'ドラムキット',instruments[project.config.instruments?.[i]]?.label].filter(Boolean).join('、');
     patch.title=name+'の音源とEQ'+(label?'（'+label+'）':'');
     patch.setAttribute('aria-label',patch.title);
     const silent=levels[i]===0,btn=$('labels').children[i].querySelector('.mute');
-    $('labels').children[i].classList.toggle('sampled',!!kick||!!project.samples?.[i]||!!project.config.instruments?.[i]);
+    $('labels').children[i].classList.toggle('sampled',!!kit||!!kick||!!project.samples?.[i]||!!project.config.instruments?.[i]);
     press(btn,silent);
     setIcon(btn,silent?'mute':'speaker',name+(silent?'のミュートを解除':'をミュート'));
     $('rolls').children[i].classList.toggle('silent',silent);
@@ -519,12 +523,21 @@ $('undo').onclick=()=>restore(undo,redo);
 $('redo').onclick=()=>restore(redo,undo);
 
 const modal=$('dialog');
+const beatLab={read:()=>({project,song}),player,refreshLoop:()=>refreshLoop(),togglePlay,showDialog,
+  commit(next,track){
+    if(equal(next,project))return;
+    validate(next);
+    if(!versions.restore(project,next))throw Error(versions.message);
+    replace(next,player.playing,track);
+  }
+};
 $('partEdit').onclick=()=>partMenu(project,song,showDialog,commitParts,i=>pianoRoll(i,showDialog,{
   read:()=>({project,song}),player,refreshLoop,togglePlay,
   commit:(next,track)=>replace(next,player.playing,track),
   back:()=>restore(undo,redo),forward:()=>restore(redo,undo)
 }),i=>
-  barPreview(project,song,showDialog,player,activeSamples(),commitParts,i));
+  barPreview(project,song,showDialog,player,activeSamples(),commitParts,i),
+  {steps:()=>steps(beatLab),fx:()=>transitionEditor(beatLab)});
 function commitParts(next,message,target,playing=player.playing){
   modal.close();
   if(equal(next,project))return toast('変更はありません');
@@ -546,7 +559,7 @@ function showDialog(title,markup){
 $('history').onclick=()=>{
   if(checkpointTimer)persist();
   historyDialog(showDialog,versions,project,next=>{
-    if(!versions.restore(project,next)){showSaveWarning();return false}
+    if(!saveSound(next))return false;
     modal.close();clearBatch();replace(clone(next),false);restoreSamples();
     toast('履歴から復元しました');
     return true;
@@ -824,7 +837,7 @@ async function restoreSamples(){
 function soundMenu(index,focusPart=false){
   let fx=clone(project.fx??defaultFx());
   const original=clone(project);
-  showDialog('音響・EQ',`<div id="mixPresets"></div><div id="automation"></div><div class="dials" id="globalFx"></div>
+  showDialog('音響・EQ',`<output role="status" id="soundInfo"></output><div id="mixPresets"></div><div id="automation"></div><div class="dials" id="globalFx"></div>
   <div class="choices toggles" id="dynamics"></div>
   <div class="row partTitle"><h3>パート別の音源とEQ</h3><div class="select"><select aria-label="音響パート" id="fxTrack"></select>${ico('down')}</div></div>
   <div id="tones">
@@ -857,10 +870,23 @@ function soundMenu(index,focusPart=false){
     toggles($('dynamics'),{compress:'マルチバンド圧縮',master:'自動マスタリング'},fx,change);
   }
   globalControls();
+  function saveSound(next){
+    const status=$('soundInfo');
+    try{
+      validate(structuredClone(next));
+      if(!versions.restore(project,next))throw Error(versions.message);
+      status.textContent='';
+      return true;
+    }catch(e){
+      status.textContent=e.message;
+      status.scrollIntoView({block:'nearest'});
+      return false;
+    }
+  }
   mixPresets($('mixPresets'),()=>project.fx,value=>{
     const next={...project,fx:value};
     if(value===undefined)delete next.fx;
-    if(!versions.restore(project,next)){showSaveWarning();return false}
+    if(!saveSound(next))return false;
     if(value===undefined)delete project.fx;
     else project.fx=value;
     fx=value??defaultFx();
@@ -932,7 +958,7 @@ function soundMenu(index,focusPart=false){
     if(!$('drumKit').hidden)kitEditor($('drumKit'),project,song,index,player,silence,
       (button,stop)=>{stopPreview=stop;showStop(button)},next=>{
         if(picker.disabled)return;
-        if(!versions.restore(project,next)){showSaveWarning();return}
+        if(!saveSound(next))return;
         setKit(project.config,index,next.config.drumKits?.[index]);
         choose();rerender();
       });
