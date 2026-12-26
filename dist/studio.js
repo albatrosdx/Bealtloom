@@ -1,6 +1,7 @@
 import {partMenu} from './part-menu.js';
 import {createHistory,validProject} from './history.js';
 import {historyDialog} from './history-view.js';
+import {installMeters} from './meters.js';
 import {distinctTake,motifOf} from './diversity.js';
 import {zipFiles} from './zip.js';
 import {styles,settings,axes,moves,themes,coverFor} from './styles.js';
@@ -400,6 +401,7 @@ function tick(){
   if(player.playing&&!player.pending)frame=requestAnimationFrame(tick);
 }
 function onPlayer(event){
+  updateMeters(event);
   if(event==='error'){toast('再生を開始できませんでした。再生ボタンを押してください');player.pause();return}
   const busy=!!player.pending;
   $('renderState').hidden=!busy;
@@ -919,4 +921,5 @@ function stemMenu(){
 
 
 buildSettings();buildPlayer();buildTracks();
+const updateMeters=installMeters(player,tracks);
 display(false);restoreSamples();

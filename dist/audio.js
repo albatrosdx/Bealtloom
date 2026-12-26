@@ -2,6 +2,7 @@ import {partCount,baseCount} from './project.js';
 import {renderTrack} from './synth.js';
 import {peaks,timedEvents} from './renderer.js';
 import {CompactStem,Mixer,Monitor,stereo,PAN,limit,cubic} from './master.js';
+import {tapNative} from './native-meter.js';
 export {stereo,limit};
 
 export const RATE=44100;
@@ -45,7 +46,7 @@ export class Player {
       const post=ctx.createWaveShaper();
       // StereoPanner performs constant-power panning. Undo its center
       // attenuation in the transfer function before soft peak limiting.
-      const input=ctx.createGain();
+      const input=this.preLimit=ctx.createGain();
       input.gain.value=.5;
       post.curve=Float32Array.from({length:8193},(_,i)=>limit((i/4096-1)*2*Math.SQRT2));
       this.volume=ctx.createGain();
@@ -62,8 +63,9 @@ export class Player {
   }
   async initBus(){
     const ctx=this.ctx;
-    const notify=({kind,ticket,time})=>{
+    const notify=({kind,ticket,time,peaks})=>{
       if(this.sources!=='bus'||ticket!==this.busTicket)return;
+      if(kind==='peaks'){this.onPeaks?.(peaks);return}
       if(kind==='started'){this.started=time;return}
       if(kind==='ended'){
         this.sources=null;this.playing=false;this.offset=0;
@@ -104,7 +106,7 @@ export class Player {
       if(ticket!==this.busTicket||this.sources!=='bus')return;
       this.stems.forEach((_,i)=>this.sendStem(i));
       this.started=this.ctx.currentTime+.02;
-      this.send({kind:'start',ticket,levels:this.levels,fx:this.fx,
+      this.send({kind:'start',ticket,meter:!!this.onPeaks,levels:this.levels,fx:this.fx,
         duration:this.duration,offset:this.offset,loop:this.loop,startAt:this.started});
     }).catch(()=>{
       if(ticket!==this.busTicket)return;
@@ -123,6 +125,7 @@ export class Player {
     if(this.sources==='bus'){
       this.busTicket++;this.send?.({kind:'stop'});this.sources=null;return;
     }
+    this.detachMeter?.();this.detachMeter=null;
     const t=this.ctx.currentTime;
     for(const {source,fade} of this.sources){
       source.onended=null;
@@ -146,6 +149,7 @@ export class Player {
   start(){
     if(this.pro||this.fx){this.startBus();return}
     const ctx=this.ctx;
+    if(this.onPeaks)this.detachMeter=tapNative(ctx,this.channels.slice(0,this.stems.length),this.preLimit,this.onPeaks);
     this.started=ctx.currentTime+.012;
     this.sources=this.stems.map((buffer,i)=>{
       const source=ctx.createBufferSource(),fade=ctx.createGain();
@@ -155,6 +159,7 @@ export class Player {
       fade.gain.setTargetAtTime(1,this.started,.002);
       if(i===0)source.onended=()=>{
         if(this.sources?.[0].source===source){
+          this.detachMeter?.();this.detachMeter=null;
           this.playing=false;this.sources=null;this.offset=0;
           this.update('transport');
         }

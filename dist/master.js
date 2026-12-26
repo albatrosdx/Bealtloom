@@ -129,6 +129,7 @@ export class Mixer{
       let l=ch.l,r=ch.r,lo=ch.lo,full=ch.full;
       const smooth=l!==ch.targetL||r!==ch.targetR;
       const {pcm,scale}=src;
+      let peak=0;
       for(let j=0;j<len;j++){
         let x=pcm[start+j]*scale;
         if(ch.active){
@@ -136,8 +137,11 @@ export class Mixer{
           x=lo*ch.low+(full-lo)*ch.mid+(x-full)*ch.high;
         }
         if(smooth){l+=this.slew*(ch.targetL-l);r+=this.slew*(ch.targetR-r)}
-        L[j]+=x*l;R[j]+=x*r;
+        const a=x*l,b=x*r;
+        L[j]+=a;R[j]+=b;
+        if(this.peaks)peak=Math.max(peak,Math.abs(a),Math.abs(b));
       }
+      if(this.peaks)this.peaks[n]=Math.max(this.peaks[n],peak);
       ch.lo=lo;ch.full=full;
       ch.l=Math.abs(l-ch.targetL)<1e-6?ch.targetL:l;
       ch.r=Math.abs(r-ch.targetR)<1e-6?ch.targetR:r;
@@ -220,6 +224,10 @@ export class Mixer{
       }
       const l=cubic(this.prevL,this.curL,this.nextL,this.farL,this.phase);
       const r=cubic(this.prevR,this.curR,this.nextR,this.farR,this.phase);
+      if(this.peaks){
+        const master=this.channels.length;
+        this.peaks[master]=Math.max(this.peaks[master],Math.abs(l),Math.abs(r));
+      }
       left[i]=this.master?ceiling(l):limit(l);
       right[i]=this.master?ceiling(r):limit(r);
       this.phase+=step;
@@ -248,6 +256,8 @@ export class Monitor{
         this.length=Math.round(this.rate*m.duration);
         this.cursor=Math.min(this.length-1,Math.round(this.rate*m.offset));
         this.mix=new Mixer(this.stems,m.levels,m.fx,m.offset);
+        this.frames=0;
+        this.peaks=this.mix.peaks=m.meter?new Float64Array(m.levels.length+1):null;
         this.starting=true;break;
       }
     }
@@ -266,6 +276,14 @@ export class Monitor{
       const count=Math.min(l.length-off,this.length-this.cursor);
       this.mix.read(l,r,this.rate,count,off);
       off+=count;this.cursor+=count;
+      // Accumulate every sample, including short transients and the final partial window.
+      if(this.peaks){
+        this.frames+=count;
+        if(this.frames>=this.rate/20||(!this.loop&&this.cursor>=this.length)){
+          this.notify({kind:'peaks',ticket:this.ticket,peaks:this.peaks.slice()});
+          this.peaks.fill(0);this.frames=0;
+        }
+      }
       if(this.cursor>=this.length){
         if(!this.loop){
           this.mix=null;
@@ -273,6 +291,7 @@ export class Monitor{
           return;
         }
         this.cursor=0;this.mix=new Mixer(this.stems,this.levels,this.fx);
+        this.mix.peaks=this.peaks;
       }
     }
   }
