@@ -1,3 +1,4 @@
+import {projectOptions,bindProjectMenu} from './project-menu.js';
 import {partMenu} from './part-menu.js';
 import {createHistory,validProject} from './history.js';
 import {historyDialog} from './history-view.js';
@@ -563,26 +564,36 @@ function downloadable(blob,ext){
 }
 $('export').onclick=()=>{
   const levels=levelsFor(project);
-  if(!levels.some(Boolean))return stemMenu();
+  const audible=levels.some(Boolean);
   const formats=[
     ['wav','wave','WAV','ステレオ音声 · 44.1 kHz / 16 bit'],
     ['mid','chords','MIDI','音符とテンポ · マルチトラック'],
     ['gamePack','game','音ゲー譜面','難易度別JSON・WAVと4譜面のZIP'],
     ['partPack','layers','楽器別のWAV','1パートずつ、または全パートのZIP'],
-    ['json','file','JSON',isArcade(project.config.genre)?'発音・拍・ドロップの時刻 · ミリ秒単位':'音符と発音時刻 · ミリ秒単位']
-  ];
-  showDialog('書き出し','<div id="exportTitle"></div>'+formats.map(([ext,icon,name,description])=>'<button class="option" id="'+ext+'">'+ico(icon)+'<span><strong>'+name+'</strong><small>'+description+'</small></span></button>').join('')+
+    ['json','file','譜面用JSON',isArcade(project.config.genre)?'発音・拍・ドロップの時刻 · ミリ秒単位':'音符と発音時刻 · ミリ秒単位']
+  ].filter(([ext])=>audible||ext==='partPack');
+  showDialog('書き出し・プロジェクト','<div id="exportTitle"></div>'+projectOptions+formats.map(([ext,icon,name,description])=>'<button class="option" id="'+ext+'">'+ico(icon)+'<span><strong>'+name+'</strong><small>'+description+'</small></span></button>').join('')+
     '<small id="exportNote">ミキサーの音量、ミュート、ソロを反映します。再生用の音量は影響しません。</small>');
+  bindProjectMenu({showDialog,project,sampleCache,downloadable,
+    prepare(target){
+      if(!versions.restore(project,target)){
+        showSaveWarning();
+        throw new Error(versions.message);
+      }
+    },
+    apply(target){clearBatch();replace(target,false);toast('プロジェクトを開きました')}
+  });
   $('exportTitle').textContent=project.title+'  ·  '+$('totalTime').textContent;
   const thisDialog=$('exportNote');
-  $('wav').disabled=!!player.pending||player.failed;
+  if(!audible)thisDialog.textContent='ミュートを解除すると全曲のWAV・MIDI・譜面も書き出せます。';
+  if(audible)$('wav').disabled=!!player.pending||player.failed;
   if(player.failed)thisDialog.textContent='WAVは音源の生成後に書き出せます。';
   const wait=()=>{if(!modal.open||$('exportNote')!==thisDialog)return;if(player.pending)setTimeout(wait,120);else $('wav').disabled=player.failed};
-  if(player.pending)wait();
+  if(audible&&player.pending)wait();
   for(const [ext] of formats)$(ext).onclick=async()=>{
     if(ext==='partPack')return stemMenu();
     if(ext==='gamePack')return chartMenu();
-    all('.option').forEach(el=>el.disabled=true);
+    all('.option,.projectOptions button').forEach(el=>el.disabled=true);
     const original=project;
     try{
       const blob=ext==='wav'?await makeWav(player.stems,levels,f=>{if($('exportNote')===thisDialog)thisDialog.textContent='WAVを準備中… '+Math.round(100*f)+'%';return modal.open&&$('exportNote')===thisDialog},mixSettings()):
@@ -593,7 +604,7 @@ $('export').onclick=()=>{
     }catch{
       if(!modal.open||$('exportNote')!==thisDialog)return;
       $('exportNote').textContent='書き出せませんでした。曲を短くして再度お試しください。';
-      all('.option').forEach(el=>el.disabled=false);
+      all('.option,.projectOptions button').forEach(el=>el.disabled=false);
     }
   };
 };
