@@ -1,4 +1,4 @@
-import {setKick} from './kick.js';
+import {drumPart,setKick} from './kick.js';
 import {partCount} from './project.js';
 
 function check(project,i){
@@ -18,7 +18,7 @@ export function duplicatePart(project,song,from,to){
     voice:from,variation:c.variations[from],keys,rows:notes.map(e=>keys.map(k=>e[k]))
   });
   setKick(c,to,c.kickTones?.[from]);
-  setPiano(c,to,c.instruments?.[from]==='piano');
+  setInstrument(c,to,c.instruments?.[from]);
   p.volumes[to]=p.volumes[from];
   p.muted[to]=p.muted[from];
   if(p.fx)p.fx.eq[to]=p.fx.eq[from].slice();
@@ -56,14 +56,33 @@ export function editParts(project,ids,{volume,muted}){
   return p;
 }
 
-export function canUsePiano(config,i){
+export function canUseInstrument(config,i){
   return ![3,8,17,19,23].includes(config.copies?.[i]?.voice??i);
 }
 
+// A full regeneration uses the slot's original instrument family again.
+// A copied drum kit can sit on a pitched slot and vice versa.
+export function resetPartVoice(config,i){
+  if(config.copies)delete config.copies[i];
+  if(!canUseInstrument(config,i))setInstrument(config,i);
+  if(!drumPart(config,i))setKick(config,i);
+}
+
 export function setPiano(config,i,on){
-  if(on){
+  setInstrument(config,i,on?'piano':undefined);
+}
+
+export const instruments={
+  piano:{label:'グランドピアノ',program:0},
+  supersaw:{label:'スーパーソウ',program:81},
+  strings:{label:'ストリングス',program:48},
+  epiano:{label:'エレキピアノ',program:4}
+};
+
+export function setInstrument(config,i,id){
+  if(id){
     config.instruments??={};
-    config.instruments[i]='piano';
+    config.instruments[i]=id;
   }else if(config.instruments){
     delete config.instruments[i];
     if(!Object.keys(config.instruments).length)delete config.instruments;

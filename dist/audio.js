@@ -108,7 +108,7 @@ export class Player {
       this.stems.forEach((_,i)=>this.sendStem(i));
       this.started=this.ctx.currentTime+.02;
       this.send({kind:'start',ticket,meter:!!this.onPeaks,levels:this.levels,fx:this.fx,
-        smooth:this.piano,duration:this.duration,offset:this.offset,loop:this.loop,loopStart:this.loopStart,loopEnd:this.loopEnd,startAt:this.started});
+        smooth:this.customVoices,duration:this.duration,offset:this.offset,loop:this.loop,loopStart:this.loopStart,loopEnd:this.loopEnd,startAt:this.started});
     }).catch(()=>{
       if(ticket!==this.busTicket)return;
       this.busReady=null;this.sources=null;
@@ -148,7 +148,7 @@ export class Player {
     if(!this.pending&&!this.sources)this.start();
     this.update('transport');
   }
-  get useBus(){return !!(this.pro||this.fx||(this.loop&&this.piano))}
+  get useBus(){return !!(this.pro||this.fx||(this.loop&&this.customVoices))}
   start(){
     this.nativeMeter?.stop();this.nativeMeter=null;
     if(this.loop){
@@ -224,7 +224,7 @@ export class Player {
     const reuse=track!==null&&track!=='refresh'&&!(config.pro&&track==='layers')&&
       !!config.pro===this.pro&&!this.pending&&!this.failed&&this.duration===song.duration&&
       this.rate===rate&&(track==='layers'||this.stems.length===count);
-    this.piano=Object.keys(config.instruments??{}).some(i=>+i<count);
+    this.customVoices=[config.instruments,config.kickTones].some(map=>Object.keys(map??{}).some(i=>+i<count));
     this.pro=!!config.pro;this.rate=rate;
     const all=Array.from({length:count},(_,i)=>i);
     const indexes=!reuse?all:track==='layers'?all.slice(baseCount):[track];

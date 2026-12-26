@@ -1,4 +1,6 @@
 import {configTitle,partCount} from './project.js';
+import {instruments} from './parts.js';
+import {kickNames} from './kick.js';
 import {sameTake} from './history.js';
 
 export function historyDialog(showDialog,history,current,restore){
@@ -23,6 +25,13 @@ export function historyDialog(showDialog,history,current,restore){
       const copies=Object.keys(project.config.copies??{}).filter(i=>+i<partCount(project.config)).length;
       const muted=project.muted.slice(0,partCount(project.config)).filter(Boolean).length;
       if(copies)meta.textContent+=' · 編集・複製 '+copies;
+      const voices=[];
+      for(let slot=0;slot<partCount(project.config);slot++){
+        const tone=project.config.instruments?.[slot],kick=project.config.kickTones?.[slot];
+        if(tone)voices.push(instruments[tone].label);
+        if(kick)voices.push('キック・'+kickNames[kick]);
+      }
+      if(voices.length)meta.textContent+=' · '+[...new Set(voices)].join('、');
       if(muted)meta.textContent+=' · ミュート '+muted;
       label.append(title,meta);
       button.disabled=JSON.stringify(project)===JSON.stringify(current);

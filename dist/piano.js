@@ -46,7 +46,8 @@ export function renderPiano(notes,rate,frames,spb){
     const at=Math.round(e.beat*spb);
     if(at>=frames)continue;
     if(!keys.has(e.note))keys.set(e.note,[]);
-    keys.get(e.note).push({at,gate:Math.max(rate*.022,Math.round(e.length*spb)),v:Math.min(1,e.velocity)});
+    const stop=e.cutAt>e.beat?Math.round(e.cutAt*spb):frames;
+    keys.get(e.note).push({at,stop,gate:Math.max(rate*.022,Math.round(e.length*spb)),v:Math.min(1,e.velocity)});
     chord.set(at,(chord.get(at)??0)+1);
   }
   for(const [note,hits] of keys){
@@ -54,10 +55,10 @@ export function renderPiano(notes,rate,frames,spb){
     const tail=Math.ceil(rate*release);
     const length=hits.reduce((max,h)=>Math.max(max,Math.min(frames-h.at,h.gate+tail,rate*24)),0);
     const {soft,edge}=strike(note,rate,length);
-    for(const {at,gate,v} of hits){
+    for(const {at,stop,gate,v} of hits){
       const gain=.246*v**1.13/chord.get(at)**.31;
       const attack=1/(rate*(.006-.0045*v)),hardness=v*v;
-      const end=Math.min(frames-at,gate+tail,length);
+      const end=Math.min(frames-at,stop-at,gate+tail,length);
       for(let j=0;j<end;j++){
         const damper=Math.min(1,(Math.min(gate+tail,length)-j)/tail);
         out[at+j]+=gain*Math.min(1,j*attack)*damper**3*(soft[j]+hardness*edge[j]);

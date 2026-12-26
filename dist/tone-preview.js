@@ -1,9 +1,10 @@
+import {chorus} from './chorus.js';
 import {playbackEvents} from './time.js';
 import {renderTrack} from './synth.js';
-import {setPiano} from './parts.js';
+import {setInstrument} from './parts.js';
 
 // Audition the same phrase dry, leaving the project and transport position intact.
-export function previewTone(player,config,song,index,piano,done){
+export function previewTone(player,config,song,index,tone,done){
   const rate=32000,span=4*config.bpm/60;
   const events=playbackEvents(config,song);
   const start=events.find(e=>e.track===index)?.beat;
@@ -12,20 +13,24 @@ export function previewTone(player,config,song,index,piano,done){
     ...e,beat:e.beat-start,cutAt:e.cutAt&&e.cutAt-start,cutEnd:e.cutEnd&&e.cutEnd-start
   }));
   const c={...config,instruments:{...config.instruments}};
-  setPiano(c,index,piano);
-  return playPreview(player,renderTrack(c,phrase,index,rate,4*rate),rate,done);
+  setInstrument(c,index,tone);
+  return playPreview(player,renderTrack(c,phrase,index,rate,4*rate),rate,done,tone==='supersaw');
 }
 
-export function playPreview(player,data,rate,done){
+export function playPreview(player,data,rate,done,wide=false){
   player.unlock();
   player.pause();
   const ctx=player.ctx,source=ctx.createBufferSource(),level=ctx.createGain();
-
+  const side=wide?chorus(rate):null;
+  source.buffer=ctx.createBuffer(wide?2:1,data.length,rate);
+  const left=source.buffer.getChannelData(0),right=wide?source.buffer.getChannelData(1):left;
   let power=0,peak=0;
-  for(const x of data){power+=x*x;peak=Math.max(peak,Math.abs(x))}
+  for(let i=0;i<data.length;i++){
+    const d=side?side(data[i],i)*Math.min(1,(data.length-1-i)/(.008*rate)):0;
+    left[i]=data[i]+d;right[i]=data[i]-d;
+    power+=data[i]**2+d*d;peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
+  }
   level.gain.value=Math.min(.62/peak,.088*Math.sqrt(data.length/power),4);
-  source.buffer=ctx.createBuffer(1,data.length,rate);
-  source.buffer.copyToChannel(data,0);
   source.connect(level).connect(player.volume);
   source.onended=()=>{level.disconnect();done()};
   source.start();

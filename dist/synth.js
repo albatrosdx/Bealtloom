@@ -1,4 +1,5 @@
 import {kickPlayer} from './kick.js';
+import {renderTone} from './tones.js';
 import {renderPiano} from './piano.js';
 import {renderVoice} from './voices.js';
 import {canPlay,renderSample} from './sampler.js';
@@ -252,7 +253,7 @@ function renderCore(config, events, track, sampleRate, frames, tone) {
 // Apply the precise stop once, after each core renderer's own ambience.
 export function renderTrack(config, events, track, sampleRate, frames, sample) {
   const tone=config.kickTones?.[track];
-  const piano=config.instruments?.[track]==='piano';
+  const instrument=config.instruments?.[track];
   const copy=config.copies?.[track];
   if(copy){
     const {voice,variation}=copy,variations=config.variations.slice();
@@ -263,20 +264,21 @@ export function renderTrack(config, events, track, sampleRate, frames, sample) {
     track=voice;
   }
   const recorded=canPlay(sample);
-  if(!piano&&!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames,tone);
+  if(!instrument&&!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames,tone);
   const spb=sampleRate*60/config.bpm;
   const cuts=new Map(), notes=[];
   for(const e of events){
     if(e.cutAt>0)cuts.set(e.cutAt,e.cutEnd??e.cutAt+1);
-    if(e.track===track)notes.push(!recorded&&track<9&&e.cutAt?{...e,cutAt:0}:e);
+    if(e.track===track)notes.push(!instrument&&!recorded&&track<9&&e.cutAt?{...e,cutAt:0}:e);
   }
   if(!notes.length)return new Float32Array(frames);
   const core=config.pro?{...config,genre:styles[config.genre]?.base??config.genre}:config;
   const out=recorded ? renderSample(config,notes,track,sampleRate,frames,sample)
-    : piano ? renderPiano(notes,sampleRate,frames,spb)
+    : instrument==='piano' ? renderPiano(notes,sampleRate,frames,spb)
+    : instrument ? renderTone(config,notes,track,sampleRate,frames,instrument)
     : track<9 ? renderCore(core,notes,track,sampleRate,frames,tone)
     : renderVoice(config,notes,track,sampleRate,frames);
-  if(piano||recorded||track>=9){
+  if(instrument||recorded||track>=9){
     // Control coincident chord transients and remove DC from imported PCM.
     const pole=lp(sampleRate,12);
     let bias=0;
