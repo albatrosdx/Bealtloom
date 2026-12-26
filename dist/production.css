@@ -157,3 +157,8 @@ input::file-selector-button{cursor:pointer;color:#ebdefe;background:#343049;bord
 :is(#tones,#kickTones) .tool{font-size:.8rem;padding:0 9px}
 :is(#tones,#kickTones) button[aria-pressed=true]{background:#392d58;color:#e2ceff;box-shadow:inset 0 0 0 1px #b697ff}
 #toneHint,#kickTones small:last-child{grid-column:1/-1}
+#multi summary{cursor:pointer;padding:12px 0;color:#d5c3ff}
+#multi>div>div{border-top:1px solid #464353;padding:12px 0;overflow-wrap:anywhere}
+#multi section{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:5px}
+#content #multi input{min-width:0;width:100%;padding-inline:4px}
+#multi [aria-pressed=true]{background:#6448ba}

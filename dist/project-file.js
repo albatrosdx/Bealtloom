@@ -1,3 +1,4 @@
+import {recordings as entries} from './zones.js';
 import {validProject} from './history.js';
 import {compose} from './compose.js';
 import {arcadeGenres,isArcade,lengths,tracks} from './project.js';
@@ -46,7 +47,7 @@ export function validate(p){
   check(validProject(p)&&short(p.title,128),'曲の設定・音符・ミキサーの内容を確認してください。');
   const c=p.config,n=p.volumes.length;
   // Extend this allowlist only once validProject checks the new config field.
-  fields(c,['genre','mood','key','minor','bpm','complexity','bars','seed','variations','layers','pro','personality','moves','copies','automation','instruments','kickTones','drumKits,transitions,sectionOrder','chords']);
+  fields(c,['genre','mood','key','minor','bpm','complexity','bars','seed','variations','layers','pro','personality','moves','copies','automation','instruments','kickTones','drumKits','transitions','sectionOrder','chords']);
   check(n===p.muted.length&&n===c.variations.length&&variation(c.seed)&&c.variations.every(variation));
   if(!isArcade(c.genre))check(n===5&&lengths.includes(c.bars));
   else check(c.pro||arcadeGenres.includes(c.genre));
@@ -62,8 +63,8 @@ export function validate(p){
     fields(p.fx,['width','reverb','delay','sidechain','master','compress','eq']);
     while(p.fx.eq.length<tracks.length)p.fx.eq.push([0,0,0]);
   }
-  for(const [i,s] of Object.entries(p.samples??{})){
-    fields(s,['id','name','root','loop']);
+  for(const [i,s] of entries(p)){
+    fields(s,p.samples[i].zones?['id','name','root','loop','low','high','soft','loud']:['id','name','root','loop']);
     check(String(+i)===i&&short(s.id,128)&&short(s.name,512));
   }
   let count=0,duration=0;
@@ -115,13 +116,18 @@ function decode(value){
 export function projectBlob(current,selected=new Map()){
   const project=structuredClone(current),recordings={},aliases=new Map();
   validate(project);
-  for(const [slot,s] of Object.entries(project.samples??{})){
+  let total=0;
+  for(const [slot,s] of entries(project)){
     // A newly generated smaller song can inherit unused recording settings.
     if(+slot>=project.volumes.length){delete project.samples[slot];continue}
     if(!aliases.has(s.id)){
       const alias='r'+aliases.size;
       aliases.set(s.id,alias);
-      if(selected.has(s.id))recordings[alias]=encode(selected.get(s.id));
+      if(selected.has(s.id)){
+        const bytes=encode(selected.get(s.id));
+        total+=bytes.length;size(total);
+        recordings[alias]=bytes;
+      }
     }
     s.id=aliases.get(s.id);
   }
@@ -151,12 +157,14 @@ export async function readProject(file){
   validate(project);
   const bank=new Map(),missing=[];
   const audio=legacy?{}:input.recordings;
-  for(const [slot,s] of Object.entries(project.samples??{})){
+  for(const [slot,s] of entries(project)){
     if(+slot>=project.volumes.length){delete project.samples[slot];continue}
-    if(!legacy)check(/^r(?:[0-9]|1[0-9]|2[0-3])$/.test(s.id));
+    if(!legacy)check(/^r(?:[0-9]|[1-9][0-9]{1,2})$/.test(s.id));
     if(!Object.hasOwn(audio,s.id)){
       missing.push(tracks[slot][0]+'（'+s.name+'）');
-      delete project.samples[slot];
+      const group=project.samples[slot];
+      if(group.zones)group.zones=group.zones.filter(z=>z!==s);
+      if(!group.zones?.length)delete project.samples[slot];
     }else if(!bank.has(s.id))bank.set(s.id,decode(audio[s.id]));
   }
   check(bank.size===Object.keys(audio).length);

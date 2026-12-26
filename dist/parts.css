@@ -30,3 +30,7 @@
 #barEdit select{display:block;width:100%;margin-top:5px;background:var(--surface);border:1px solid #494757;border-radius:8px;height:44px;padding:0 8px;font-size:1rem}
 #barEdit .choices button,.partModes button{min-height:44px;padding:0 2px}
 @media(max-width:380px){#barEdit .choices button,.partModes button{font-size:.78rem}}
+#phraseModeOpen{margin-top:10px;width:100%}
+#phraseTools label,#phraseStatus{display:block;margin:12px 0}
+#phraseTools hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+#phraseTools select{width:100%;max-width:100%}
