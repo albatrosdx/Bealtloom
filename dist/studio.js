@@ -9,6 +9,7 @@ import {makeStemWav} from './audio.js';
 import {ico} from './icons.js';
 import {compose} from './compose.js';
 import {encodeMidi} from './midi.js';
+import {monitorVolume} from './monitor-volume.js';
 import {Player,makeWav} from './audio.js';
 import {drawWave,drawTrack} from './draw.js';
 import {withLayers,partCount,baseCount,demo,arcadeDemo,arcadeLengths,isArcade,preset,highlightSection,genres,moods,lengths,genresConfig,tracks,createProject,levelsFor,toggleMute,keyLabel,configTitle,scoreData,clock,rand,rnd} from './project.js';
@@ -403,16 +404,15 @@ function buildPlayer(){
   $('loop').onclick=()=>{
     player.setLoop(!player.loop);press($('loop'),player.loop);
   };
-  let lastVolume=80;
-  function volume(v){
+  const monitor=monitorVolume(read,write);
+  function applyVolume(){
+    const v=monitor.value;
     player.setMaster(v/100);$('volume').value=v;paint($('volume'));
     setIcon($('sound'),v?'speaker':'mute',v?'消音':'消音を解除');
-    if(v)lastVolume=v;
-    write('volume',v);
   }
-  $('volume').oninput=e=>volume(+e.target.value);
-  $('sound').onclick=()=>volume(player.master>0?0:lastVolume);
-  volume(read('volume',80));
+  $('volume').oninput=e=>{monitor.set(+e.target.value);applyVolume()};
+  $('sound').onclick=()=>{monitor.toggle();applyVolume()};
+  applyVolume();
   const ro=new ResizeObserver(()=>{if(song){drawWave(player,song);paintRolls()}});
   ro.observe($('timeline'));ro.observe($('wave'));
 }
