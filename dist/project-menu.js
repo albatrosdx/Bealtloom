@@ -1,3 +1,6 @@
+import {audition} from './media-preview.js';
+import {compose} from './compose.js';
+import {readMidi} from './midi-import.js';
 import {recordings} from './zones.js';
 import {projectBlob,readProject} from './project-file.js';
 import {importSamples,loadSample} from './sample-store.js';
@@ -6,10 +9,10 @@ import {partCount,tracks} from './project.js';
 const $=id=>document.getElementById(id);
 export const projectOptions=`<div class="projectOptions">
   <button class="tool" id="projectSave">プロジェクトを保存</button>
-  <button class="tool" id="projectOpen">プロジェクトを開く</button>
+  <button class="tool" id="projectOpen">プロジェクト・MIDIを開く</button>
 </div>`;
 
-export function bindProjectMenu({showDialog,project,sampleCache,downloadable,prepare,apply}){
+export function bindProjectMenu({player,showDialog,project,sampleCache,downloadable,prepare,apply}){
   const modal=$('dialog');
   function prompt(title,body,action){
     showDialog(title,body+`<small role="status" id="fileStatus"></small>
@@ -59,25 +62,34 @@ export function bindProjectMenu({showDialog,project,sampleCache,downloadable,pre
   };
 
   $('projectOpen').onclick=()=>{
-    const {status,confirm,active}=prompt('プロジェクトを開く',
-      `<label for="filePick">プロジェクトまたは自動保存のJSON（72 MBまで）</label>
-      <input id="filePick" type="file" accept=".json,application/json">
-      <strong id="filePreview"></strong>`,'開く');
+    const {status,confirm,active}=prompt('プロジェクト・MIDIを開く',
+      `<label for="filePick">プロジェクトまたは自動保存のJSON（72 MBまで）、MIDI（4 MBまで）</label>
+      <input id="filePick" type="file" accept=".mid,.midi,.json,application/json">
+      <strong id="filePreview"></strong><button class="tool" hidden id="hearMidi">冒頭6秒を試聴</button>`,'開く');
     const picker=$('filePick'),preview=$('filePreview');
+    const hear=$('hearMidi');
+    let stop;
+    modal.addEventListener('close',()=>stop?.(),{once:true});
     picker.focus();
     picker.onchange=async()=>{
       const file=picker.files[0];
       if(!file)return;
+      stop?.();hear.hidden=true;
       picker.value='';picker.disabled=confirm.disabled=true;
       preview.textContent='';status.textContent='確認中…';
       let result;
-      try{result=await readProject(file)}
+      try{result=await (/\.midi?$/i.test(file.name)?readMidi(file):readProject(file))}
       catch(e){status.textContent=e.message;return}
       finally{picker.disabled=false}
       if(!active())return;
       const {project:next,bank,missing,notes,legacy}=result,c=next.config;
       preview.textContent=`${next.title} ／ ${c.bars}小節・${partCount(c)}パート・${notes}音・録音${bank.size}件${legacy?'（自動保存）':''}`;
-      status.textContent=(missing.length?'未同梱の範囲は除外し、全て外れたパートは合成音になります。'+missing.join('、')+'。 ':'')+
+      if(result.midi){
+        hear.hidden=false;
+        hear.onclick=()=>{stop?.();stop=audition(player,c,compose(c).events)};
+      }
+      status.style.whiteSpace='pre-line';
+      status.textContent=(result.midi?result.midi+'\n':'')+(missing.length?'未同梱の範囲は除外し、全て外れたパートは合成音になります。'+missing.join('、')+'。 ':'')+
         '編集中の曲は履歴に残し、開いた曲に切り替えます。';
       confirm.textContent=missing.length?'未同梱分を除いて開く':'開く';
       confirm.disabled=false;
