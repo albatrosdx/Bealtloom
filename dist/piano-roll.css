@@ -37,4 +37,3 @@ dialog.pianoDialog{width:min(980px,96vw);padding:16px}
   .partModes #rollMode{font-size:.76rem}
 }
 #prHead{pointer-events:none;position:absolute;left:54px;top:28px;bottom:0;width:2px;background:#fff9ba;z-index:2}
-.choices.partModes{grid-template-columns:repeat(3,minmax(0,1fr))}

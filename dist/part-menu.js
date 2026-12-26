@@ -1,7 +1,7 @@
 import {tracks,partCount} from './project.js';
 import {duplicatePart,editParts} from './parts.js';
 
-export function partMenu(project,song,showDialog,commit,openRoll){
+export function partMenu(project,song,showDialog,commit,openRoll,openBars){
   const $=id=>document.getElementById(id);
   const count=partCount(project.config),sizes=Array(count).fill(0);
   for(const e of song.events)sizes[e.track]++;
@@ -11,7 +11,7 @@ export function partMenu(project,song,showDialog,commit,openRoll){
     return name(i)+(copy&&copy.voice!==i?' ← '+tracks[copy.voice][0]:'')+' · '+n+'音';
   });
   showDialog('パート編集',`
-    <div class="choices partModes"><button id="rollMode">ピアノロール</button><button id="bulkMode">一括編集</button><button id="copyMode">複製</button></div>
+    <div class="choices partModes"><button id="rollMode">ピアノロール</button><button id="bulkMode">一括編集</button><button id="copyMode">複製</button><button id="barMode">部分再生成</button></div>
     <form id="bulkForm">
       <div class="row partActions"><strong id="selection" role="status"></strong>
         <button class="tool" type="button" id="checkAll">全選択</button>
@@ -40,6 +40,7 @@ export function partMenu(project,song,showDialog,commit,openRoll){
   $('rollMode').onclick=()=>openRoll(selected()[0]??0);
   $('bulkMode').onclick=()=>mode(false);
   $('copyMode').onclick=()=>mode(true);
+  $('barMode').onclick=()=>openBars(selected()[0]??0);
   mode(false);
 
   const boxes=Array.from($('partList').querySelectorAll('input'));
