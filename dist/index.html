@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="production.css">
+  <link rel="stylesheet" href="loop.css">
   <script type="module" src="studio.js"></script>
 </head>
 <body>
@@ -166,6 +167,11 @@
           <span id="bpmNow"></span>
         </div>
         <div class="row energy"><span>盛り上がり</span><button id="energy" aria-label="盛り上がりグラフから再生位置を変更"></button></div>
+        <div class="row loopRange" role="group" aria-label="ループ範囲（小節）">
+          <button class="tool" id="loopToggle" aria-pressed="false">ループ OFF</button>
+          <select id="loopFirst" aria-label="開始小節"></select>〜<select id="loopLast" aria-label="終了小節（含む）"></select>小節
+          <button class="tool" id="loopAll" title="全曲をループ">全曲</button>
+        </div>
         <div id="candidates" hidden></div>
         <div class="row trackbar">
           <h2><i data-icon="layers"></i>トラック</h2>
