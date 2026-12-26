@@ -224,7 +224,7 @@ export class Player {
     const reuse=track!==null&&track!=='refresh'&&!(config.pro&&track==='layers')&&
       !!config.pro===this.pro&&!this.pending&&!this.failed&&this.duration===song.duration&&
       this.rate===rate&&(track==='layers'||this.stems.length===count);
-    this.customVoices=[config.instruments,config.kickTones].some(map=>Object.keys(map??{}).some(i=>+i<count));
+    this.customVoices=[config.instruments,config.kickTones,config.drumKits,config.transitions?.length?{3:true}:null].some(map=>Object.keys(map??{}).some(i=>+i<count));
     this.pro=!!config.pro;this.rate=rate;
     const all=Array.from({length:count},(_,i)=>i);
     const indexes=!reuse?all:track==='layers'?all.slice(baseCount):[track];

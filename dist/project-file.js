@@ -40,13 +40,13 @@ function inspect(x,depth=0){
 }
 const short=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n&&!/[\x00-\x1f\x7f]/.test(s);
 const variation=n=>Number.isInteger(n)&&n>=0&&n<=0x7fffffff;
-function validate(p){
+export function validate(p){
   fields(p,['title','config','volumes','muted','solo','fx','samples']);
   check(JSON.stringify(p).length<=maxProject,'曲のデータが大きすぎます。');
   check(validProject(p)&&short(p.title,128),'曲の設定・音符・ミキサーの内容を確認してください。');
   const c=p.config,n=p.volumes.length;
   // Extend this allowlist only once validProject checks the new config field.
-  fields(c,['genre','mood','key','minor','bpm','complexity','bars','seed','variations','layers','pro','personality','moves','copies','automation','instruments','kickTones']);
+  fields(c,['genre','mood','key','minor','bpm','complexity','bars','seed','variations','layers','pro','personality','moves','copies','automation','instruments','kickTones','drumKits','transitions']);
   check(n===p.muted.length&&n===c.variations.length&&variation(c.seed)&&c.variations.every(variation));
   if(!isArcade(c.genre))check(n===5&&lengths.includes(c.bars));
   else check(c.pro||arcadeGenres.includes(c.genre));

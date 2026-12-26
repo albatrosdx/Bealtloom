@@ -1,3 +1,4 @@
+import {setKit} from './drum-kit.js';
 import {drumPart,setKick} from './kick.js';
 import {partCount} from './project.js';
 
@@ -17,6 +18,7 @@ export function duplicatePart(project,song,from,to){
   c.copies[to]=structuredClone(c.copies[from]??{
     voice:from,variation:c.variations[from],keys,rows:notes.map(e=>keys.map(k=>e[k]))
   });
+  setKit(c,to,c.drumKits?.[from]);
   setKick(c,to,c.kickTones?.[from]);
   setInstrument(c,to,c.instruments?.[from]);
   p.volumes[to]=p.volumes[from];
@@ -65,7 +67,7 @@ export function canUseInstrument(config,i){
 export function resetPartVoice(config,i){
   if(config.copies)delete config.copies[i];
   if(!canUseInstrument(config,i))setInstrument(config,i);
-  if(!drumPart(config,i))setKick(config,i);
+  if(!drumPart(config,i)){setKick(config,i);setKit(config,i)}
 }
 
 export function setPiano(config,i,on){

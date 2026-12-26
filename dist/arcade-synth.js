@@ -1,3 +1,4 @@
+import {customHit} from './drum-kit.js';
 import {kickPlayer} from './kick.js';
 // Local instrumental synthesis for Beatloom's rhythm-game scores.
 // Per-part randomness keeps a solo render identical to that stem in the mix.
@@ -239,7 +240,7 @@ function finish(out,rate,track,genre,spb,air){
   for(let i=0;i<fade;i++)out[out.length-1-i]*=i/fade;
 }
 
-export function renderArcade(config,events,track,sampleRate,frames,tone){
+export function renderArcade(config,events,track,sampleRate,frames,tone,kitTones){
   const {genre,seed,bpm,variations=[],mood}=config;
   const noise=noiseSource(seed^Math.imul(track+1,0x5922e765)^Math.imul(variations[track]||0,0x31334e29));
   const out=new Float32Array(frames),spb=sampleRate*60/bpm;
@@ -254,7 +255,7 @@ export function renderArcade(config,events,track,sampleRate,frames,tone){
     if(event.cutAt>0)cuts.add(event.cutAt);
     if(track===3){
       const id=note*2+(noise()>0?1:0);
-      if(!kit.has(id))kit.set(id,percussion(sampleRate,note,genre,noise));
+      if(!kit.has(id))kit.set(id,customHit(sampleRate,note,kitTones?.[note],percussion(sampleRate,note,genre,noise)));
       const hit=kit.get(id),end=Math.min(hit.length,frames-at);
       if(kick&&note===36)kick(out,at,velocity);
       else for(let j=0;j<end;j++)out[at+j]+=hit[j]*velocity;

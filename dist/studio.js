@@ -1,3 +1,6 @@
+import {mixPresets} from './mix-presets.js';
+import {kitEditor} from './kit-editor.js';
+import {setKit} from './drum-kit.js';
 import {canUseInstrument,resetPartVoice,setInstrument,instruments} from './parts.js';
 import {kickNames,drumPart,setKick} from './kick.js';
 import {renderTrack} from './synth.js';
@@ -257,7 +260,7 @@ function showSettings(){
   paint($('complexity'));paint($('tempo'));durationLabel();
 }
 function loadSettings(){
-  const {variations,seed,copies,automation,instruments,kickTones,...rest}=project.config;
+  const {variations,seed,copies,automation,instruments,kickTones,drumKits,transitions,...rest}=project.config;
   draft=clone(rest);
   if(isArcade(rest.genre)&&rest.layers===undefined)draft.layers=0;
   showSettings();
@@ -819,8 +822,9 @@ async function restoreSamples(){
   if(missing)toast('端末に見つからないサンプルは合成音で再生します',4500);
 }
 function soundMenu(index,focusPart=false){
-  const fx=clone(project.fx??defaultFx()),original=clone(project);
-  showDialog('音響・EQ',`<div id="automation"></div><div class="dials" id="globalFx"></div>
+  let fx=clone(project.fx??defaultFx());
+  const original=clone(project);
+  showDialog('音響・EQ',`<div id="mixPresets"></div><div id="automation"></div><div class="dials" id="globalFx"></div>
   <div class="choices toggles" id="dynamics"></div>
   <div class="row partTitle"><h3>パート別の音源とEQ</h3><div class="select"><select aria-label="音響パート" id="fxTrack"></select>${ico('down')}</div></div>
   <div id="tones">
@@ -835,7 +839,7 @@ function soundMenu(index,focusPart=false){
       `<button class="tool" data-kick="${id}">${name}</button><button class="tool" aria-label="${name}を試聴" data-hit="${id}">▶ 試聴</button>`).join('')}
     <small>ピアノロールの「キック」行（36）の音だけが変わります。</small>
   </div>
-  <div id="bands" class="dials"></div>
+  <div id="drumKit" hidden></div><div id="bands" class="dials"></div>
   <div class="sampler"><div class="row"><strong id="sampleLabel">合成音</strong><button id="clearSample" class="tool">合成音に戻す</button></div>
   <label class="sampleInput">単音の録音を読み込む<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" id="samplePick"></label>
   <div class="row samplePitch"><label for="rootKey">録音の音程</label><div class="select"><select id="rootKey"></select>${ico('down')}</div><button class="tool" id="sampleLoop">ループ</button></div>
@@ -846,8 +850,23 @@ function soundMenu(index,focusPart=false){
     player.mix(levelsFor(project),mixSettings());persist();
   });
   const change=()=>{project.fx=fx;player.mix(levelsFor(project),mixSettings());persist(true)};
-  sliders($('globalFx'),{width:['ステレオ幅',0,160,'%'],reverb:['リバーブ',0,100,'%'],delay:['ディレイ',0,100,'%'],sidechain:['サイドチェイン',0,100,'%']},fx,change);
-  toggles($('dynamics'),{compress:'マルチバンド圧縮',master:'自動マスタリング'},fx,change);
+  function globalControls(){
+    $('globalFx').replaceChildren();
+    $('dynamics').replaceChildren();
+    sliders($('globalFx'),{width:['ステレオ幅',0,160,'%'],reverb:['リバーブ',0,100,'%'],delay:['ディレイ',0,100,'%'],sidechain:['サイドチェイン',0,100,'%']},fx,change);
+    toggles($('dynamics'),{compress:'マルチバンド圧縮',master:'自動マスタリング'},fx,change);
+  }
+  globalControls();
+  mixPresets($('mixPresets'),()=>project.fx,value=>{
+    const next={...project,fx:value};
+    if(value===undefined)delete next.fx;
+    if(!versions.restore(project,next)){showSaveWarning();return false}
+    if(value===undefined)delete project.fx;
+    else project.fx=value;
+    fx=value??defaultFx();
+    globalControls();choose();applyMix();persist();
+    return true;
+  },()=>{silence();togglePlay()});
   const chooser=$('fxTrack'),root=$('rootKey'),loop=$('sampleLoop'),picker=$('samplePick');
   for(let i=0;i<partCount(project.config);i++)chooser.append(new Option(tracks[i][0],i));
   for(let n=0;n<128;n++)root.append(new Option(keyLabel({key:n%12,minor:false}).split(' ')[0]+(Math.floor(n/12)-1),n));
@@ -909,6 +928,14 @@ function soundMenu(index,focusPart=false){
     sliders($('bands'),[['低域',-12,12,' dB'],['中域',-12,12,' dB'],['高域',-12,12,' dB']],fx.eq[index],change);
     const v=project.samples?.[index];
     $('kickTones').hidden=!!v||!drumPart(project.config,index);
+    $('drumKit').hidden=$('kickTones').hidden;
+    if(!$('drumKit').hidden)kitEditor($('drumKit'),project,song,index,player,silence,
+      (button,stop)=>{stopPreview=stop;showStop(button)},next=>{
+        if(picker.disabled)return;
+        if(!versions.restore(project,next)){showSaveWarning();return}
+        setKit(project.config,index,next.config.drumKits?.[index]);
+        choose();rerender();
+      });
     for(const b of all('[data-kick]'))press(b,b.dataset.kick===(project.config.kickTones?.[index]??''));
     const tone=project.config.instruments?.[index];
     $('tones').hidden=!canUseInstrument(project.config,index);
@@ -943,6 +970,7 @@ function soundMenu(index,focusPart=false){
       const id=await storeSample(decoded);
       if(!modal.open||!picker.isConnected)return;
       sampleCache.set(id,decoded);
+      setKit(project.config,i);
       setKick(project.config,i);
       setInstrument(project.config,i);
       project.samples??={};

@@ -1,3 +1,4 @@
+import {customHit} from './drum-kit.js';
 import {kickPlayer} from './kick.js';
 import {renderTone} from './tones.js';
 import {renderPiano} from './piano.js';
@@ -202,10 +203,10 @@ function ambience(out, rate, part, genre, bpm, color) {
   }
 }
 
-function renderCore(config, events, track, sampleRate, frames, tone) {
+function renderCore(config, events, track, sampleRate, frames, tone, kitTones) {
   if(track===5||track===7)return renderStrings(config,events,track,sampleRate,frames);
   if(track===6||track===8)return renderElectronic(config,events,track,sampleRate,frames);
-  if(isArcade(config.genre))return renderArcade(config,events,track,sampleRate,frames,tone);
+  if(isArcade(config.genre))return renderArcade(config,events,track,sampleRate,frames,tone,kitTones);
   const {genre, seed, variations = [], bpm, mood} = config;
   const out = new Float32Array(frames);
   const rng = randomSource(seed ^ Math.imul(0x9e3779b1, track + 1) ^ Math.imul(0x85ebca6b, variations[track]));
@@ -220,7 +221,7 @@ function renderCore(config, events, track, sampleRate, frames, tone) {
     if (start >= frames || start >= gate) continue;
     if (part === 3) {
       const id = note * 2 + (rng() < 0.5 ? 1 : 0);
-      if (!kit.has(id)) kit.set(id, drum(sampleRate, genre, note, rng));
+      if (!kit.has(id)) kit.set(id, customHit(sampleRate,note,kitTones?.[note],drum(sampleRate, genre, note, rng)));
       if(kick&&note===36){kick(out,start,velocity);continue}
       const sound = kit.get(id);
       const end = Math.min(frames - start, sound.length);
@@ -251,7 +252,23 @@ function renderCore(config, events, track, sampleRate, frames, tone) {
 // Advanced scores arrive at the renderer in a uniform timebase. A rest that
 // spans a tempo change can occupy a different number of these logical beats.
 // Apply the precise stop once, after each core renderer's own ambience.
-export function renderTrack(config, events, track, sampleRate, frames, sample) {
+import {transitionPCM} from './transitions.js';
+
+export function renderTrack(config,events,track,rate,frames,sample){
+  if(track!==3||!config.transitions?.length)return renderPart(config,events,track,rate,frames,sample);
+  const out=renderPart(config,events.filter(e=>!e.transition),track,rate,frames,sample);
+  const spb=rate*60/config.bpm;
+  for(const e of events){
+    if(!e.transition)continue;
+    const start=Math.round(e.beat*spb),end=Math.min(frames,Math.round((e.beat+e.length)*spb));
+    if(end<=start)continue;
+    const pcm=transitionPCM(e.transition,rate,end-start);
+    for(let j=0;j<pcm.length;j++)out[start+j]+=pcm[j];
+  }
+  return out;
+}
+function renderPart(config, events, track, sampleRate, frames, sample) {
+  const kitTones=config.drumKits?.[track];
   const tone=config.kickTones?.[track];
   const instrument=config.instruments?.[track];
   const copy=config.copies?.[track];
@@ -264,7 +281,7 @@ export function renderTrack(config, events, track, sampleRate, frames, sample) {
     track=voice;
   }
   const recorded=canPlay(sample);
-  if(!instrument&&!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames,tone);
+  if(!instrument&&!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames,tone,kitTones);
   const spb=sampleRate*60/config.bpm;
   const cuts=new Map(), notes=[];
   for(const e of events){
@@ -276,7 +293,7 @@ export function renderTrack(config, events, track, sampleRate, frames, sample) {
   const out=recorded ? renderSample(config,notes,track,sampleRate,frames,sample)
     : instrument==='piano' ? renderPiano(notes,sampleRate,frames,spb)
     : instrument ? renderTone(config,notes,track,sampleRate,frames,instrument)
-    : track<9 ? renderCore(core,notes,track,sampleRate,frames,tone)
+    : track<9 ? renderCore(core,notes,track,sampleRate,frames,tone,kitTones)
     : renderVoice(config,notes,track,sampleRate,frames);
   if(instrument||recorded||track>=9){
     // Control coincident chord transients and remove DC from imported PCM.
