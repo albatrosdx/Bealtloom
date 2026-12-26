@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101015">
+  <title>Beatloom — 自動作曲スタジオ</title>
+  <meta name="description" content="ジャンルとムードを選んで、オリジナルのインスト曲を作成。トラックを編集し、WAVやMIDIで保存できる作曲スタジオ。">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preload" href="artcore.webp" as="image">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="views.css">
+  <link rel="stylesheet" href="production.css">
+  <script type="module" src="studio.js"></script>
+</head>
+<body>
+  <header>
+    <div class="top wrap">
+      <button id="brand" aria-label="Beatloom スタジオ"><img src="logo.svg" width="36" height="36" alt="">Beatloom</button>
+      <nav aria-label="メイン">
+        <button id="studioTab" aria-current="page"><i data-icon="wave"></i><span>スタジオ</span></button>
+        <button id="libraryTab" aria-label="ライブラリ"><i data-icon="books"></i><span>ライブラリ</span></button>
+      </nav>
+      <div class="tools">
+        <button id="guide" class="icon" title="使い方" aria-label="使い方"><i data-icon="help"></i></button>
+        <span class="sep"></span>
+        <button id="save" class="tool" aria-label="ライブラリに保存" title="ライブラリに保存"><i data-icon="bookmark"></i><span>保存</span></button>
+        <button id="export" class="tool"><i data-icon="export"></i>書き出し</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="studio">
+      <aside class="panel settings">
+        <div class="row">
+          <h2><i data-icon="settings"></i>作曲設定</h2>
+          <button class="icon" id="randomize" title="設定をランダムに選ぶ" aria-label="設定をランダムに選ぶ"><i data-icon="dice"></i></button>
+        </div>
+        <div class="field">
+          <div id="styleGroup" role="group" aria-label="ジャンルの種類">
+            <button id="arcadeMode" aria-pressed="true"><i data-icon="game"></i>音ゲー</button>
+            <button id="normalMode" aria-pressed="false"><i data-icon="melody"></i>ベーシック</button>
+          </div>
+          <div id="genrePicker">
+            <div class="select"><select id="genreList" aria-label="音ゲージャンル"></select><i data-icon="down"></i></div>
+            <small id="genreInfo"></small>
+          </div>
+          <div class="choices" id="genres" role="group" aria-label="ジャンル">
+            <button data-genre="artcore" title="Artcore ・ ピアノと弦、疾走するブレイクビーツ" aria-pressed="true">
+              <svg viewBox="0 0 38 34" aria-hidden="true" fill="currentColor">
+                <path d="M6 6h26q3 0 3 3v16q0 3-3 3H6q-3 0-3-3V9q0-3 3-3Z"/>
+                <path d="M10 6v19m6-19v19m6-19v19m6-19v19" stroke="#28213b" stroke-width="1.3"/>
+                <path d="M10 6v13m6-13v13m12-13v13" stroke="#28213b" stroke-width="3.8"/>
+              </svg>Artcore
+            </button>
+            <button data-genre="happy" title="Happy Hardcore ・ 明るいシンセと力強い四つ打ち" aria-pressed="false">
+              <svg viewBox="0 0 38 34" aria-hidden="true" fill="currentColor">
+                <path d="M19 1.2 24 11l11 1.9-8.1 7.5L29 31l-10-5.2L9 31l2-10.6L3 13l11-2Z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+                <path d="M15.5 14v3m7-3v3M16 20q3 3.1 6 0" fill="none" stroke="#3f253c" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>Happy HC
+            </button>
+            <button data-genre="hitech" title="Hi-Tech ・ 低音の刻みと鋭いストップ" aria-pressed="false">
+              <svg viewBox="0 0 38 34" aria-hidden="true" fill="currentColor">
+                <path d="M21.5 2 6 19h10l-3 13 18-20H20l4-10Z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/>
+                <path d="m5 11 6-7m16 23 6-7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>Hi-Tech
+            </button>
+            <button data-genre="lofi" hidden aria-pressed="false">
+              <svg viewBox="0 0 38 34" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round" fill="none">
+                <path d="M5 21v-3a14 14 0 0 1 28 0v3" stroke="currentColor" stroke-width="3.3"/>
+                <g fill="currentColor"><rect x="6" y="17" width="8" height="14" rx="3" transform="rotate(-9 10 23)"/><rect x="24" y="17" width="8" height="14" rx="3" transform="rotate(9 28 23)"/></g>
+                <path d="M11 20l1.1 7M27 20l-1.1 7" stroke="#6d47bc" stroke-width="1.8"/>
+              </svg>Lo-Fi
+            </button>
+            <button data-genre="edm" hidden aria-pressed="false">
+              <svg viewBox="0 0 38 34" aria-hidden="true" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                <path d="M4 15v4m5-9v14m5-19v24m5-17v10m5-15v20m5-16v12m5-8v4"/>
+              </svg>EDM
+            </button>
+            <button data-genre="chip" hidden aria-pressed="false" title="8-bit（チップチューン）">
+              <svg viewBox="0 0 38 34" aria-hidden="true" fill="currentColor">
+                <path fill-rule="evenodd" d="M8 4h3v3H8zM27 4h3v3h-3zM11 7h3v3h-3zm13 0h3v3h-3zM8 10h22v3h3v3h3v9h-3v-6h-3v6H8v-6H5v6H2v-9h3v-3h3zM10 16v4h4v-4zm14 0v4h4v-4zM11 25h4v3h-4zm12 0h4v3h-4zM7 28h4v3H7zm20 0h4v3h-4z"/>
+              </svg>8-bit
+            </button>
+          </div>
+        </div>
+        <div id="compositionTools">
+          <button id="character" class="tool"><i data-icon="settings"></i>個性・曲展開</button>
+          <button id="theme" class="tool"><i data-icon="sparkles"></i>プリセット</button>
+        </div>
+        <div class="field">
+          <h3 id="moodLabel">ムード</h3>
+          <div class="choices" id="moods" role="group" aria-labelledby="moodLabel"></div>
+        </div>
+        <div class="field tempo">
+          <div class="row">
+            <label for="tempo">テンポ <small>(BPM)</small></label>
+            <div class="stepper"><button id="slower" aria-label="テンポを下げる"><i data-icon="minus"></i></button>
+              <input id="bpm" type="number" min="60" max="350" inputmode="numeric" aria-label="BPM" value="176">
+              <button id="faster" aria-label="テンポを上げる"><i data-icon="plus"></i></button>
+            </div>
+          </div>
+          <input type="range" min="60" max="350" id="tempo" value="176">
+        </div>
+        <div class="split">
+          <div class="field">
+            <label for="key">キー</label>
+            <div class="select"><select id="key"></select><i data-icon="down"></i></div>
+          </div>
+          <div class="field">
+            <label for="length">長さ</label>
+            <div class="select"><select id="length"></select><i data-icon="down"></i></div>
+          </div>
+        </div>
+        <div class="field complexity">
+          <div class="row"><label for="complexity">複雑さ</label><span><b id="complexityValue">6</b> / 10</span></div>
+          <input type="range" id="complexity" min="1" max="10" value="6">
+        </div>
+        <div class="field" id="layersField">
+          <div class="row densityLabel"><h3 id="layersLabel">音数</h3><small id="densityText"></small></div>
+          <div class="choices" id="layerButtons" role="group" aria-labelledby="layersLabel">
+            <button data-layers="0" title="元の5パートで再生">標準</button>
+            <button data-layers="1" title="バイオリン、シンセ、弦楽合奏、パーカッションを追加">多め</button>
+            <button data-layers="2" title="9パートで和音と細かい刻みを増やす">密集</button>
+            <button data-layers="3" title="24パートを使い分けるフル編成">フル</button>
+          </div>
+        </div>
+        <div id="creation">
+          <button class="primary" id="generate"><i data-icon="sparkles"></i>曲を生成</button>
+          <button class="tool" id="batch"><i data-icon="layers"></i>3曲を比較</button>
+        </div>
+      </aside>
+      <section class="player" aria-label="プレイヤー">
+        <div id="cover"></div>
+        <div class="info">
+          <h1 id="name">Astral Bloom</h1>
+          <button class="icon" id="rename" aria-label="曲名を変更" title="曲名を変更"><i data-icon="pen"></i></button>
+        </div>
+        <div class="metaWrap"><div class="meta" id="meta"></div>
+          <button id="drop" hidden><i data-icon="play"></i><span>ドロップを再生</span></button>
+        </div>
+        <div class="spacer"></div>
+        <div class="wave" id="wave">
+          <canvas id="envelope"></canvas>
+          <span id="renderState" role="status" hidden></span>
+          <div class="played"><canvas id="highlight"></canvas></div>
+          <input id="seek" type="range" value="0" min="0" max="10000" aria-label="再生位置">
+        </div>
+        <div class="transport">
+          <button id="restart" class="icon" title="先頭へ" aria-label="先頭へ"><i data-icon="prev"></i></button>
+          <button id="play" aria-label="再生" title="再生"><i data-icon="play"></i></button>
+          <button id="loop" class="icon" title="ループ再生" aria-label="ループ再生" aria-pressed="false"><i data-icon="repeat"></i></button>
+          <div class="clock"><span id="currentTime">0:00</span><span>/</span><span id="totalTime">0:46</span></div>
+          <div class="spacer"></div>
+          <div class="master">
+            <button id="sound" class="icon" title="消音" aria-label="消音"><i data-icon="speaker"></i></button>
+            <input type="range" aria-label="モニター音量" id="volume" min="0" max="100" value="80">
+          </div>
+        </div>
+      </section>
+      <section class="panel arrangement">
+        <div class="row toolshelf">
+          <button class="tool" id="backing" title="メロディを固定して伴奏を再生成"><i data-icon="lock"></i>伴奏だけ変更</button>
+          <button class="tool" id="fx"><i data-icon="mix"></i>音響・EQ</button>
+          <button class="tool" id="chart"><i data-icon="game"></i>譜面</button>
+          <span id="bpmNow"></span>
+        </div>
+        <div class="row energy"><span>盛り上がり</span><button id="energy" aria-label="盛り上がりグラフから再生位置を変更"></button></div>
+        <div id="candidates" hidden></div>
+        <div class="row trackbar">
+          <h2><i data-icon="layers"></i>トラック</h2>
+          <span id="partStats"></span>
+          <div class="tools">
+            <button id="undo" class="icon" title="元に戻す" aria-label="元に戻す" disabled><i data-icon="undo"></i></button>
+            <button id="redo" class="icon" title="やり直す" aria-label="やり直す" disabled><i data-icon="redo"></i></button>
+            <span class="sep"></span>
+            <button id="mixer" class="tool" aria-pressed="false"><i data-icon="mix"></i>ミキサー</button>
+          </div>
+        </div>
+        <div id="trackfilter" class="choices" role="group" aria-label="パートの表示"></div>
+        <div id="scroller"><div id="arranger">
+          <div id="labels"></div>
+          <div id="timeline">
+            <div id="ruler"></div>
+            <div id="rolls"></div>
+            <div id="needle"></div>
+          </div>
+          <div id="faders" hidden></div>
+        </div></div>
+      </section>
+    </div>
+    <section id="library" hidden>
+      <div class="row"><h1>ライブラリ</h1><button id="back" class="tool"><i data-icon="wave"></i>スタジオに戻る</button></div>
+      <p>このブラウザに保存した曲</p>
+      <div id="savedList"></div>
+    </section>
+  </main>
+  <dialog id="dialog" aria-labelledby="modalTitle">
+    <div class="row"><h2 id="modalTitle"></h2><button id="close" class="icon" aria-label="閉じる"><i data-icon="cross"></i></button></div>
+    <div id="content"></div>
+  </dialog>
+  <div role="status" id="toast"></div>
+</body>
+</html>
