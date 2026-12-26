@@ -47,10 +47,14 @@ export function editNote(project,song,i,index,value){
     notes.sort((a,b)=>a.beat-b.beat);
     selected=notes.indexOf(event);
   }
+  return {next:writeNotes(project,i,notes),selected};
+}
+
+export function writeNotes(project,i,notes){
   const next=structuredClone(project),c=next.config;
   c.copies??={};
   const {voice=i,variation=c.variations[i]}=c.copies[i]??{};
   const keys=[...new Set(['beat','length','note','velocity',...notes.flatMap(Object.keys)])].filter(k=>k!=='track');
   c.copies[i]={voice,variation,keys,rows:notes.map(e=>keys.map(k=>e[k]??null))};
-  return {next,selected};
+  return next;
 }

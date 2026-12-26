@@ -1,7 +1,11 @@
 import {renderTrack} from './synth.js';
 
-import {playbackEvents as timedEvents} from './time.js';
-export {timedEvents};
+import {playbackEvents} from './time.js';
+export function timedEvents(config,song){
+  if(!config.transitions?.length)return playbackEvents(config,song);
+  const extra=config.transitions.map(({kind,beat,length})=>({transition:kind,beat,length,track:-1}));
+  return playbackEvents(config,{...song,events:song.events.concat(extra)});
+}
 
 export function peaks(data, n=2048) {
   const bins=new Float32Array(n);

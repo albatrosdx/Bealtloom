@@ -1,7 +1,7 @@
 import {tracks,partCount} from './project.js';
 import {duplicatePart,editParts} from './parts.js';
 
-export function partMenu(project,song,showDialog,commit,openRoll,openBars,arrange){
+export function partMenu(project,song,showDialog,commit,openRoll,openBars,arrange,lab){
   const $=id=>document.getElementById(id);
   const count=partCount(project.config),sizes=Array(count).fill(0);
   for(const e of song.events)sizes[e.track]++;
@@ -13,6 +13,7 @@ export function partMenu(project,song,showDialog,commit,openRoll,openBars,arrang
   showDialog('パート編集',`
     <div class="choices partModes"><button id="rollMode">ピアノロール</button><button id="bulkMode">一括編集</button><button id="copyMode">複製</button><button id="barMode">部分再生成</button></div>
     <div class="choices arrangeModes"><button id="harmonic">コード進行</button><button id="structure">曲構成</button><button id="feel">ヒューマナイズ</button></div>
+    <div class="prLine"><button class="tool" id="stepMode">ドラムステップ</button><button class="tool" id="transitionMode">場面転換 FX</button></div>
     <form id="bulkForm">
       <div class="row partActions"><strong id="selection" role="status"></strong>
         <button class="tool" type="button" id="checkAll">全選択</button>
@@ -31,6 +32,8 @@ export function partMenu(project,song,showDialog,commit,openRoll,openBars,arrang
       <p id="copyNotice" role="status"></p>
       <button class="primary" id="copyPart" disabled>上書きして複製</button>
     </form>`);
+  $('stepMode').onclick=lab.steps;
+  $('transitionMode').onclick=lab.fx;
   $('dialog').className='wide';
   function mode(copy){
     $('bulkForm').hidden=copy;
