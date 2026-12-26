@@ -1,4 +1,6 @@
 import {partMenu} from './part-menu.js';
+import {createHistory,validProject} from './history.js';
+import {historyDialog} from './history-view.js';
 import {distinctTake,motifOf} from './diversity.js';
 import {zipFiles} from './zip.js';
 import {styles,settings,axes,moves,themes,coverFor} from './styles.js';
@@ -41,14 +43,17 @@ function write(key,value){
 }
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const player=new Player(onPlayer);
-const previousProject=read('session',null);
+const versions=createHistory();
+const previousProject=versions.load();
 // Only the unedited original demo is replaced. Never discard a user's take.
 const stock=arcadeDemo();
 const oldStock=structuredClone(stock);
 delete oldStock.config.layers;
 for(const list of [oldStock.config.variations,oldStock.volumes,oldStock.muted])list.length=baseCount;
 const first=withLayers(stock,3);
-let project=previousProject&&![demo(),oldStock,stock].some(s=>equal(previousProject,s))?previousProject:first,song,draft;
+const untouched=previousProject&&[demo(),oldStock,stock].some(s=>equal(previousProject,s))&&
+  !versions.list().some(e=>equal(e.project,previousProject));
+let project=previousProject&&!untouched?previousProject:first,song,draft;
 let group=0, chartSet=[], batch=[], batchIndex=-1;
 const sampleCache=new Map();
 const groupNames=['すべて','主旋律','管弦楽','電子音','リズム'];
@@ -74,7 +79,8 @@ function fresh(){
 }
 
 const modeDrafts=new Map();
-let saved=read('library',[]);
+let saved=[];
+readLibrary();
 let undo=[],redo=[],sliderStart=null;
 function remember(old){
   if(!old||equal(project,old))return;
@@ -82,8 +88,21 @@ function remember(old){
   if(undo.length>50)undo.shift();
   redo=[];
 }
-function persist(){
-  write('session',project);
+let checkpointTimer;
+function showSaveWarning(){
+  $('saveWarning').textContent=versions.message;
+  $('saveWarning').hidden=!versions.message;
+}
+function persist(continuous=false){
+  clearTimeout(checkpointTimer);
+  checkpointTimer=null;
+  versions.save(project,continuous);
+  if(continuous)checkpointTimer=setTimeout(()=>persist(),800);
+  showSaveWarning();
+  updateButtons();
+}
+window.addEventListener('pagehide',()=>{if(checkpointTimer)persist()});
+function updateButtons(){
   $('undo').disabled=!undo.length;
   $('redo').disabled=!redo.length;
   const inLibrary=saved.some(s=>equal(s.project,project));
@@ -263,7 +282,7 @@ function buildTracks(){
       sliderStart??=clone(project);
       project.volumes[i]=+slider.value;
       project.muted[i]=false;
-      applyMix();
+      applyMix();persist(true);
     };
     slider.onchange=()=>{remember(sliderStart);sliderStart=null;persist()};
     fader.querySelector('button').onclick=()=>{
@@ -495,6 +514,15 @@ function showDialog(title,markup){
   $('content').innerHTML=markup;
   modal.showModal();
 }
+$('history').onclick=()=>{
+  if(checkpointTimer)persist();
+  historyDialog(showDialog,versions,project,next=>{
+    if(!versions.restore(project,next)){showSaveWarning();return false}
+    modal.close();clearBatch();replace(clone(next),false);restoreSamples();
+    toast('履歴から復元しました');
+    return true;
+  });
+};
 $('close').onclick=()=>modal.close();
 modal.onclick=e=>{
   const r=modal.getBoundingClientRect();
@@ -519,7 +547,7 @@ $('guide').onclick=()=>showDialog('スタジオの使い方',
   '<p><strong>パートを変える</strong>各トラックの '+ico('reroll')+' で、そのパートだけ再生成します。スピーカーで消音、「ミキサー」で音量調整やソロ再生ができます。</p>'+
   '<p><strong>曲を比べる</strong>「3曲を比較」で候補をまとめて作り、A・B・Cで試聴します。「伴奏だけ変更」でメロディを保ったまま再編曲できます。</p>'+
   '<p><strong>音色を変える</strong>楽器名を押すと単音録音の読込とEQが開きます。「音響・EQ」で自動マスタリングや残響を調整できます。</p>'+
-  '<p><strong>保存する</strong>「保存」でこのブラウザのライブラリに曲が残ります。端末に残すときは「書き出し」を使ってください。</p>'+
+  '<p><strong>保存する</strong>編集した曲はこのブラウザに自動保存されます。「履歴」で過去の状態を復元できます。残しておきたい曲は「保存」でライブラリに追加してください。端末に残すときは「書き出し」を使ってください。</p>'+
   '<small>スペースキーで再生・停止、Ctrl / ⌘ + Z で元に戻せます。音楽の生成と録音サンプルの保存は端末内で行います。</small>');
 
 function downloadable(blob,ext){
@@ -567,23 +595,35 @@ $('export').onclick=()=>{
 };
 
 
+function readLibrary(){
+  try{
+    const rows=JSON.parse(localStorage.getItem(prefix+'library')??'[]');
+    if(!Array.isArray(rows)||!rows.every(item=>validProject(item?.project)))return false;
+    saved=rows;
+    return true;
+  }catch{return false}
+}
 function syncLibrary(){
-  saved=read('library',saved);
-  persist();
+  if(!readLibrary()){
+    toast('ライブラリを読み込めないため、保存と削除を中止しました。',5000);
+    return false;
+  }
+  updateButtons();
+  return true;
 }
 $('save').onclick=()=>{
-  syncLibrary();
+  if(!syncLibrary())return;
   if(saved.some(s=>equal(s.project,project))){toast('この曲は保存済みです');return}
   const list=[{time:Date.now(),project:clone(project)},...saved];
   if(!write('library',list))return toast('保存できません。ブラウザの保存設定と空き容量をご確認ください',5000);
-  saved=list;persist();toast('ライブラリに保存しました');
+  saved=list;updateButtons();toast('ライブラリに保存しました');
 };
 function removeItem(item){
   showDialog('ライブラリから削除','<p id="confirm"></p><div class="tools"><button class="tool" id="cancel">キャンセル</button><button class="tool destructive" id="delete">削除</button></div>');
   $('confirm').textContent='「'+item.project.title+'」をライブラリから削除しますか？';
   $('cancel').onclick=()=>modal.close();
   $('delete').onclick=()=>{
-    syncLibrary();
+    if(!syncLibrary())return;
     const list=saved.filter(s=>s.time!==item.time);
     if(write('library',list)){saved=list;renderLibrary();toast('ライブラリから削除しました')}
     else toast('削除できませんでした');
@@ -591,8 +631,11 @@ function removeItem(item){
   };
 }
 function renderLibrary(){
-  syncLibrary();
   $('savedList').replaceChildren();
+  if(!syncLibrary()){
+    $('savedList').textContent='ライブラリを読み込めません。保存データは変更していません。';
+    return;
+  }
   if(!saved.length){
     $('savedList').innerHTML='<div class="panel empty">'+ico('bookmark')+'<strong>保存した曲はまだありません</strong><p>スタジオで作った曲を「保存」すると、ここから開けます。</p><button id="emptyBack" class="primary">スタジオで曲を作る</button></div>';
     $('emptyBack').onclick=()=>switchPage(false);
@@ -748,7 +791,7 @@ function soundMenu(index,focusPart=false){
   <small id="sampleInfo" role="status">12秒・16MB以内のWAVなど。音源はこのブラウザ内に保存します。</small></div>
   <div class="tools"><button id="resetFx" class="tool">音響をリセット</button><button class="primary" id="commitFx">完了</button></div>`);
   modal.className='wide';
-  const change=()=>{project.fx=fx;player.mix(levelsFor(project),mixSettings());persist()};
+  const change=()=>{project.fx=fx;player.mix(levelsFor(project),mixSettings());persist(true)};
   sliders($('globalFx'),{width:['ステレオ幅',0,160,'%'],reverb:['リバーブ',0,100,'%'],delay:['ディレイ',0,100,'%'],sidechain:['サイドチェイン',0,100,'%']},fx,change);
   toggles($('dynamics'),{compress:'マルチバンド圧縮',master:'自動マスタリング'},fx,change);
   const chooser=$('fxTrack'),root=$('rootKey'),loop=$('sampleLoop'),picker=$('samplePick');

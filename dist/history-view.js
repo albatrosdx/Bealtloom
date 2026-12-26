@@ -1,0 +1,38 @@
+import {configTitle,partCount} from './project.js';
+import {sameTake} from './history.js';
+
+export function historyDialog(showDialog,history,current,restore){
+  showDialog('自動保存の履歴',`
+    <small>このブラウザに曲ごとに最大15件、全体で最大60件保存します。復元前の状態も履歴に残り、「元に戻す」で戻れます。</small>
+    <label class="historyFilter"><input type="checkbox">ほかの曲も表示</label>
+    <p id="historyStatus" role="status"></p><div id="versions"></div>`);
+  const filter=document.querySelector('.historyFilter input');
+  const list=document.getElementById('versions'),status=document.getElementById('historyStatus');
+  const rows=history.list();
+  function render(){
+    status.textContent=history.message;
+    list.replaceChildren();
+    rows.forEach(({time,project},i)=>{
+      const local=sameTake(current,project);
+      if(!local&&!filter.checked)return;
+      const button=document.createElement('button');
+      button.className='option version';
+      const label=document.createElement('span'),title=document.createElement('strong'),meta=document.createElement('small');
+      title.textContent=project.title+' · '+new Date(time).toLocaleString('ja-JP')+' (#'+(rows.length-i)+')';
+      meta.textContent=(local?'この曲':'別の曲')+' · '+configTitle(project.config).join(' · ')+' · '+partCount(project.config)+'パート';
+      label.append(title,meta);
+      button.disabled=JSON.stringify(project)===JSON.stringify(current);
+      button.append(label,button.disabled?'編集中':'復元');
+      button.onclick=()=>{
+        if(!restore(project)){
+          status.textContent='復元を中止しました。'+history.message;
+          status.scrollIntoView({block:'nearest'});
+        }
+      };
+      list.append(button);
+    });
+    if(!list.childElementCount)list.textContent='保存された履歴はありません。';
+  }
+  filter.onchange=render;
+  render();
+}
