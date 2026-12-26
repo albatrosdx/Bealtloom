@@ -1,3 +1,4 @@
+import {phraseMenu} from './phrase-menu.js';
 import {activeBank,recordings} from './zones.js';
 import {zoneEditor} from './zone-editor.js';
 import {canUseInstrument,resetPartVoice,setInstrument,instruments} from './parts.js';
@@ -523,7 +524,11 @@ $('partEdit').onclick=()=>partMenu(project,song,showDialog,commitParts,i=>pianoR
   commit:(next,track)=>replace(next,player.playing,track),
   back:()=>restore(undo,redo),forward:()=>restore(redo,undo)
 }),i=>
-  barPreview(project,song,showDialog,player,activeSamples(),commitParts,i));
+  barPreview(project,song,showDialog,player,activeSamples(),commitParts,i),
+  i=>phraseMenu(project,song,showDialog,player,activeSamples(),i,(next,target)=>{
+    if(!versions.restore(project,next))throw new Error(versions.message);
+    commitParts(next,'フレーズを挿入しました',target);
+  }));
 function commitParts(next,message,target,playing=player.playing){
   modal.close();
   if(equal(next,project))return toast('変更はありません');
