@@ -94,7 +94,7 @@ export function toggleMute(project,i){
   project.muted[i]=audible;
   if(!audible&&!project.volumes[i])project.volumes[i]=80;
 }
-export function scoreData({config,title},song,levels){
+export function scoreData({config:{copies,...config},title},song,levels){
   const ms=beat=>msAt(song,beat), span=(start,len)=>song.tempos?Number((ms(start+len)-ms(start)).toFixed(3)):ms(len);
   return {
     title,format:'beatloom-1',timeSignature:[4,4],...config,tonality:keyLabel(config),

@@ -1,3 +1,4 @@
+import {partMenu} from './part-menu.js';
 import {distinctTake,motifOf} from './diversity.js';
 import {zipFiles} from './zip.js';
 import {styles,settings,axes,moves,themes,coverFor} from './styles.js';
@@ -109,6 +110,7 @@ function buildSettings(){
   $('backing').onclick=()=>{
     const next=clone(project);
     for(let i=1;i<partCount(next.config);i++)next.config.variations[i]=(next.config.variations[i]+1+60*rnd(0,99999))%1800000000;
+    if(next.config.copies)for(let i=1;i<partCount(next.config);i++)delete next.config.copies[i];
     next.solo=-1;
     replace(next,player.playing,'refresh');
     toast('メロディを固定して伴奏を変更しました');
@@ -220,7 +222,7 @@ function showSettings(){
   paint($('complexity'));paint($('tempo'));durationLabel();
 }
 function loadSettings(){
-  const {variations,seed,...rest}=project.config;
+  const {variations,seed,copies,...rest}=project.config;
   draft=clone(rest);
   if(isArcade(rest.genre)&&rest.layers===undefined)draft.layers=0;
   showSettings();
@@ -234,6 +236,7 @@ function buildTracks(){
     const short=({8:'パーカス',10:'ピアノ',12:'スーパーソウ',16:'オルガン',21:'声ネタ'})[i]??name;
     tag.innerHTML='<button class="patch" aria-label="'+name+'の音源とEQ" title="'+name+'の音源とEQ"><span class="instrument">'+ico(icon)+'</span><span>'+short+'</span></button>'+
       '<button class="icon mute"></button><button class="icon regen" aria-label="'+name+'を再生成" title="'+name+'だけ再生成">'+ico('reroll')+'</button>';
+    tag.dataset.short=short;
     tag.querySelector('.patch').onclick=()=>soundMenu(i,true);
     tag.querySelector('.mute').onclick=()=>{
       const before=clone(project);
@@ -242,6 +245,7 @@ function buildTracks(){
     };
     tag.querySelector('.regen').onclick=()=>{
       const next=clone(project);
+      if(next.config.copies)delete next.config.copies[i];
       // Advance the signature pattern of each part, even after an undo.
       next.config.variations[i]=(project.config.variations[i]+1+rnd(0,99999)*60)%1800000000;
       replace(next,player.playing,i);
@@ -304,6 +308,11 @@ function syncArrangement(){
   $('scroller').classList.toggle('scrollable',shown>9);
   $('partStats').textContent=count+'パート · '+song.events.length.toLocaleString('ja-JP')+'音';
   const order=count===24?groups[group]:rich?[0,5,6,1,7,4,2,3,8]:[0,1,2,3,4];
+  Array.from($('labels').children).forEach((el,i)=>{
+    const copy=project.config.copies?.[i];
+    el.querySelector('.patch span:last-child').textContent=(copy?'↳ ':'')+el.dataset.short;
+    el.title=tracks[i][0]+(copy?'（'+tracks[copy.voice][0]+'の複製・再生成で元の楽器に戻ります）':'');
+  });
   for(const id of ['labels','rolls','faders']){
     Array.from($(id).children).forEach((el,i)=>{
       el.hidden=i>=count||!order.includes(i);
@@ -448,7 +457,10 @@ function restore(stack,other){
   other.push(project);
   const prev=project;
   project=next;
-  if(!equal(project.samples,prev.samples)){display(player.playing,prev.config.seed===next.config.seed?'refresh':null);restoreSamples();return}
+  if(!equal(project.samples,prev.samples)||!equal(project.config.copies,prev.config.copies)){
+    display(player.playing,prev.config.seed===next.config.seed?'refresh':null);
+    restoreSamples();return;
+  }
   if(equal(project.config,prev.config)){
     $('name').textContent=$('name').title=project.title;applyMix();persist();
   }else{
@@ -465,6 +477,18 @@ $('undo').onclick=()=>restore(undo,redo);
 $('redo').onclick=()=>restore(redo,undo);
 
 const modal=$('dialog');
+$('partEdit').onclick=()=>partMenu(project,song,showDialog,(next,message,target)=>{
+  modal.close();
+  if(equal(next,project))return toast('変更はありません');
+  if(target!==undefined){
+    group=0;
+    replace(next,player.playing,target);
+  }else{
+    const previous=project;
+    project=next;remember(previous);applyMix();persist();
+  }
+  toast(message+'（元に戻す可）');
+});
 function showDialog(title,markup){
   modal.className='';modal.scrollTop=0;
   $('modalTitle').textContent=title;

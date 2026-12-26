@@ -247,6 +247,15 @@ function renderCore(config, events, track, sampleRate, frames) {
 // spans a tempo change can occupy a different number of these logical beats.
 // Apply the precise stop once, after each core renderer's own ambience.
 export function renderTrack(config, events, track, sampleRate, frames, sample) {
+  const copy=config.copies?.[track];
+  if(copy){
+    const {voice,variation}=copy,variations=config.variations.slice();
+    variations[voice]=variation;
+    // Retain global cut markers but isolate the original voice's own notes.
+    events=events.map(e=>e.track===track?{...e,track:voice}:e.track===voice?{...e,track:-1}:e);
+    config={...config,variations};
+    track=voice;
+  }
   const recorded=canPlay(sample);
   if(!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames);
   const spb=sampleRate*60/config.bpm;

@@ -1,3 +1,4 @@
+import {applyCopies} from './parts.js';
 import {direct} from './director.js';
 import {styles as stageStyles} from './styles.js';
 import {isArcade} from './project.js';
@@ -139,6 +140,9 @@ function voicing(chord, target, previous) {
 }
 
 export function compose(config) {
+  return applyCopies(config,generate(config));
+}
+function generate(config) {
   if(config.pro&&stageStyles[config.genre])return direct(config);
   if(isArcade(config.genre))return composeArcade(config);
   const { seed, variations = [], genre, bpm, bars, key, minor, complexity = 5 } = config;
