@@ -20,6 +20,10 @@ export function historyDialog(showDialog,history,current,restore){
       const label=document.createElement('span'),title=document.createElement('strong'),meta=document.createElement('small');
       title.textContent=project.title+' · '+new Date(time).toLocaleString('ja-JP')+' (#'+(rows.length-i)+')';
       meta.textContent=(local?'この曲':'別の曲')+' · '+configTitle(project.config).join(' · ')+' · '+partCount(project.config)+'パート';
+      const copies=Object.keys(project.config.copies??{}).filter(i=>+i<partCount(project.config)).length;
+      const muted=project.muted.slice(0,partCount(project.config)).filter(Boolean).length;
+      if(copies)meta.textContent+=' · 複製 '+copies;
+      if(muted)meta.textContent+=' · ミュート '+muted;
       label.append(title,meta);
       button.disabled=JSON.stringify(project)===JSON.stringify(current);
       button.append(label,button.disabled?'編集中':'復元');

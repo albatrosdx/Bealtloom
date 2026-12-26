@@ -69,10 +69,13 @@ function ceiling(x){
   return v<=.76?x:Math.sign(x)*(.76+.12*Math.tanh((v-.76)/.12));
 }
 export class Mixer{
-  constructor(stems,levels,fx,offset=0){
+  constructor(stems,levels,fx,offset=0,until=Infinity){
     this.stems=stems;
     const {sampleRate:rate,length}=stems[0];
     this.rate=rate;this.end=length;
+    // Block prefetch must not meter or interpolate audio beyond the loop.
+    // Retain the original song end for the file fade.
+    this.readEnd=Math.min(length,Math.round(until*rate));
     this.pos=Math.round(offset*rate);
     this.low=pole(rate,185);this.hi=pole(rate,3280);
     this.slew=ease(rate,.006);
@@ -148,7 +151,7 @@ export class Mixer{
     }
   }
   process(){
-    const len=Math.min(QUANTUM,this.end-this.pos,BLOCK-this.pos%BLOCK);
+    const len=Math.min(QUANTUM,this.readEnd-this.pos,BLOCK-this.pos%BLOCK);
     if(len<=0)return false;
     this.sum(len);
     const room=this.room,h=this.head,a=this.air;
@@ -257,7 +260,7 @@ export class Monitor{
         const end=this.loop?(m.loopEnd??m.duration):m.duration;
         this.length=Math.max(this.begin+1,Math.round(this.rate*end));
         this.cursor=Math.min(this.length-1,Math.round(this.rate*m.offset));
-        this.mix=new Mixer(this.stems,m.levels,m.fx,m.offset);
+        this.mix=new Mixer(this.stems,m.levels,m.fx,m.offset,this.loop?end:Infinity);
         this.frames=0;
         this.peaks=this.mix.peaks=m.meter?new Float64Array(m.levels.length+1):null;
         this.starting=true;break;
@@ -293,7 +296,7 @@ export class Monitor{
           return;
         }
         this.cursor=this.begin;
-        this.mix=new Mixer(this.stems,this.levels,this.fx,this.begin/this.rate);
+        this.mix=new Mixer(this.stems,this.levels,this.fx,this.begin/this.rate,this.length/this.rate);
         this.mix.peaks=this.peaks;
       }
     }

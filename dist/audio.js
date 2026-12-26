@@ -122,12 +122,12 @@ export class Player {
     return this.loopStart+(current-this.loopStart)%(this.loopEnd-this.loopStart);
   }
   halt(){
+    this.nativeMeter?.stop();this.nativeMeter=null;
     if(!this.sources)return;
     this.offset=this.time;
     if(this.sources==='bus'){
       this.busTicket++;this.send?.({kind:'stop'});this.sources=null;return;
     }
-    this.detachMeter?.();this.detachMeter=null;
     const t=this.ctx.currentTime;
     for(const {source,fade} of this.sources){
       source.onended=null;
@@ -149,6 +149,7 @@ export class Player {
     this.update('transport');
   }
   start(){
+    this.nativeMeter?.stop();this.nativeMeter=null;
     if(this.loop){
       // Use the same frame boundaries as the active playback backend.
       const rate=this.pro||this.fx?this.ctx.sampleRate:this.stems[0].sampleRate;
@@ -159,7 +160,10 @@ export class Player {
     }
     if(this.pro||this.fx){this.startBus();return}
     const ctx=this.ctx;
-    if(this.onPeaks)this.detachMeter=tapNative(ctx,this.channels.slice(0,this.stems.length),this.preLimit,this.onPeaks);
+    if(this.onPeaks)this.nativeMeter=tapNative(ctx,this.channels.slice(0,this.stems.length),this.preLimit,peaks=>{
+      this.onPeaks(peaks);
+      if(!this.playing)this.onPeaks([]);
+    });
     this.started=ctx.currentTime+.012;
     this.sources=this.stems.map((buffer,i)=>{
       const source=ctx.createBufferSource(),fade=ctx.createGain();
@@ -170,7 +174,7 @@ export class Player {
       fade.gain.setTargetAtTime(1,this.started,.002);
       if(i===0)source.onended=()=>{
         if(this.sources?.[0].source===source){
-          this.detachMeter?.();this.detachMeter=null;
+          this.nativeMeter?.finish();
           this.playing=false;this.sources=null;this.offset=0;
           this.update('transport');
         }
