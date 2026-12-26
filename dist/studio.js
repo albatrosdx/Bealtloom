@@ -1,4 +1,4 @@
-import {canUsePiano,setPiano} from './parts.js';
+import {canUsePiano,setPiano,setInstrument,instruments} from './parts.js';
 import {previewTone} from './tone-preview.js';
 import {pianoRoll} from './piano-roll.js';
 import {barPreview} from './bar-preview.js';
@@ -68,11 +68,15 @@ const sampleCache=new Map();
 const groupNames=['すべて','主旋律','管弦楽','電子音','リズム'];
 const groups=[[0,5,10,9,6,11,12,18,1,7,14,13,16,15,4,21,22,19,23,2,3,8,17,20],[0,5,10,9,6,18],[1,7,14,13,11,16,15],[4,12,21,22,19,23],[2,3,8,17,20]];
 const defaultFx=()=>({width:110,reverb:19,delay:12,sidechain:32,master:true,compress:true,eq:tracks.map(()=>[0,0,0])});
+const toneOptions=['default',...Object.keys(instruments)].map(id=>({
+  id,label:instruments[id]?.label??'既定の音色',hear:'hear'+id[0].toUpperCase()+id.slice(1)
+}));
 let kicks=[];
 function mixSettings(){
   const automation=timedAutomation(project.config,song);
-  if(!project.fx&&!project.config.pro)return automation?{automation}:undefined;
-  return {...(project.fx??defaultFx()),automation,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
+  const wide=Object.keys(project.config.instruments??{}).filter(i=>project.config.instruments[i]==='supersaw'&&+i<partCount(project.config)).map(Number);
+  if(!project.fx&&!project.config.pro)return automation||wide.length?{automation,wide}:undefined;
+  return {...(project.fx??defaultFx()),automation,wide,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
 }
 const activeSamples=()=>Object.fromEntries(Object.entries(project.samples??{}).filter(([,v])=>sampleCache.has(v.id)).map(([i,v])=>[i,{...sampleCache.get(v.id),root:v.root,loop:v.loop}]));
 function fresh(){
@@ -358,7 +362,7 @@ function applyMix(){
   energyGraph(levels);
   tracks.slice(0,levels.length).forEach(([name],i)=>{
     const patch=$('labels').children[i].querySelector('.patch');
-    patch.title=name+'の音源とEQ'+(project.config.instruments?.[i]?'（グランドピアノ）':'');
+    patch.title=name+'の音源とEQ'+(project.config.instruments?.[i]?'（'+instruments[project.config.instruments[i]].label+'）':'');
     patch.setAttribute('aria-label',patch.title);
     const silent=levels[i]===0,btn=$('labels').children[i].querySelector('.mute');
     $('labels').children[i].classList.toggle('sampled',!!project.samples?.[i]||!!project.config.instruments?.[i]);
@@ -819,8 +823,8 @@ function soundMenu(index,focusPart=false){
   <div class="row partTitle"><h3>パート別の音源とEQ</h3><div class="select"><select aria-label="音響パート" id="fxTrack"></select>${ico('down')}</div></div>
   <div id="tones">
     <strong>音色</strong><small>同じフレーズを4秒試聴</small>
-    <button class="tool" id="defaultTone">既定の音色</button><button class="tool" id="hearDefault">▶ 試聴</button>
-    <button class="tool" id="pianoTone">グランドピアノ</button><button class="tool" id="hearPiano">▶ 試聴</button>
+    ${toneOptions.map(({id,label,hear})=>`<button class="tool" id="${id}Tone">${label}</button>
+      <button class="tool" id="${hear}" aria-label="${label}を試聴">▶ 試聴</button>`).join('')}
     <small id="toneHint"></small>
   </div>
   <div id="bands" class="dials"></div>
@@ -845,19 +849,20 @@ function soundMenu(index,focusPart=false){
     if(playingButton)playingButton.textContent='▶ 試聴';
     stopPreview=playingButton=null;
   }
-  for(const piano of [false,true]){
-    const button=$(piano?'hearPiano':'hearDefault');
+  for(const {id,hear} of toneOptions){
+    const tone=id==='default'?undefined:id;
+    const button=$(hear);
     button.onclick=()=>{
       const stopping=playingButton===button;
       silence();
       if(stopping)return;
-      stopPreview=previewTone(player,project.config,song,index,piano,silence);
+      stopPreview=previewTone(player,project.config,song,index,tone,silence);
       if(stopPreview){playingButton=button;button.textContent='■ 停止'}
     };
-    $(piano?'pianoTone':'defaultTone').onclick=()=>{
+    $(id+'Tone').onclick=()=>{
       if(picker.disabled)return;
       if(project.samples)delete project.samples[index];
-      setPiano(project.config,index,piano);
+      setInstrument(project.config,index,tone);
       choose();rerender();
     };
   }
@@ -867,12 +872,15 @@ function soundMenu(index,focusPart=false){
     $('bands').replaceChildren();
     sliders($('bands'),[['低域',-12,12,' dB'],['中域',-12,12,' dB'],['高域',-12,12,' dB']],fx.eq[index],change);
     const v=project.samples?.[index];
-    const piano=project.config.instruments?.[index]==='piano';
+    const tone=project.config.instruments?.[index];
     $('tones').hidden=!canUsePiano(project.config,index);
-    press($('pianoTone'),piano);press($('defaultTone'),!piano&&!v);
-    $('hearDefault').disabled=$('hearPiano').disabled=!song.events.some(e=>e.track===index);
+    const empty=!song.events.some(e=>e.track===index);
+    for(const {id,hear} of toneOptions){
+      press($(id+'Tone'),!v&&id===(tone??'default'));
+      $(hear).disabled=empty;
+    }
     $('toneHint').textContent=v?'音色を選ぶと録音の割り当てが外れます。':'音符はそのまま、音色だけを変更します。';
-    $('sampleLabel').textContent=v?.name??(piano?'グランドピアノ':'合成音');
+    $('sampleLabel').textContent=v?.name??instruments[tone]?.label??'合成音';
     $('clearSample').hidden=!v;
     root.value=v?.root??60;press(loop,!!v?.loop);
     picker.value='';

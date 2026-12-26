@@ -1,4 +1,4 @@
-import {canUsePiano} from './parts.js';
+import {canUsePiano,instruments} from './parts.js';
 import {validAutomation} from './automation.js';
 import {genres,moods,partCount,tracks,arcadeLengths} from './project.js';
 
@@ -34,7 +34,7 @@ export function validProject(p){
   if(!integer(p.solo,-1,count-1)||!list(p.volumes,count,n=>integer(n,0,100))||
     !list(p.muted,p.volumes.length,flag)||!list(c.variations,p.volumes.length,Number.isSafeInteger))return false;
   if(c.instruments!==undefined&&(!record(c.instruments)||!Object.entries(c.instruments).every(([i,id])=>
-    String(+i)===i&&integer(+i,0,p.volumes.length-1)&&id==='piano'&&canUsePiano(c,+i)&&!p.samples?.[i])))return false;
+    String(+i)===i&&integer(+i,0,p.volumes.length-1)&&typeof id==='string'&&Object.hasOwn(instruments,id)&&canUsePiano(c,+i)&&!p.samples?.[i])))return false;
   if(c.automation!==undefined&&!validAutomation(c.automation,c.bars,p.volumes.length))return false;
   // Smaller arrangements keep the inactive slots for later expansion.
   if(c.copies!==undefined&&(!record(c.copies)||!Object.entries(c.copies).every(([key,copy])=>

@@ -16,7 +16,7 @@ export function duplicatePart(project,song,from,to){
   c.copies[to]=structuredClone(c.copies[from]??{
     voice:from,variation:c.variations[from],keys,rows:notes.map(e=>keys.map(k=>e[k]))
   });
-  setPiano(c,to,c.instruments?.[from]==='piano');
+  setInstrument(c,to,c.instruments?.[from]);
   p.volumes[to]=p.volumes[from];
   p.muted[to]=p.muted[from];
   if(p.fx)p.fx.eq[to]=p.fx.eq[from].slice();
@@ -59,9 +59,20 @@ export function canUsePiano(config,i){
 }
 
 export function setPiano(config,i,on){
-  if(on){
+  setInstrument(config,i,on?'piano':undefined);
+}
+
+export const instruments={
+  piano:{label:'グランドピアノ',program:0},
+  supersaw:{label:'スーパーソウ',program:81},
+  strings:{label:'ストリングス',program:48},
+  epiano:{label:'エレキピアノ',program:4}
+};
+
+export function setInstrument(config,i,id){
+  if(id){
     config.instruments??={};
-    config.instruments[i]='piano';
+    config.instruments[i]=id;
   }else if(config.instruments){
     delete config.instruments[i];
     if(!Object.keys(config.instruments).length)delete config.instruments;
