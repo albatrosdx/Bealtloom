@@ -2,6 +2,7 @@ import {partMenu} from './part-menu.js';
 import {createHistory,validProject} from './history.js';
 import {historyDialog} from './history-view.js';
 import {installMeters} from './meters.js';
+import {bindLoop} from './loop.js';
 import {distinctTake,motifOf} from './diversity.js';
 import {zipFiles} from './zip.js';
 import {styles,settings,axes,moves,themes,coverFor} from './styles.js';
@@ -431,9 +432,6 @@ function buildPlayer(){
   $('play').onclick=togglePlay;
   $('restart').onclick=()=>player.seek(0);
   $('seek').oninput=e=>player.seek(e.target.value/e.target.max);
-  $('loop').onclick=()=>{
-    player.setLoop(!player.loop);press($('loop'),player.loop);
-  };
   const monitor=monitorVolume(read,write);
   function applyVolume(){
     const v=monitor.value;
@@ -464,6 +462,7 @@ function display(autoplay,track=null){
   $('totalTime').textContent=clock(Math.round(song.duration));
   showSections();
   player.render(project.config,song,track,activeSamples());
+  refreshLoop();
   applyMix();persist();
   if(autoplay)player.play();
 }
@@ -920,6 +919,7 @@ function stemMenu(){
 }
 
 
+const refreshLoop=bindLoop(player);
 buildSettings();buildPlayer();buildTracks();
 const updateMeters=installMeters(player,tracks);
 display(false);restoreSamples();

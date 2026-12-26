@@ -1,0 +1,15 @@
+.loopRange{gap:8px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #ffffff12;font-size:.8rem;color:#c2bfd4}
+.loopRange select,.loopRange .tool{height:34px;font-size:inherit;border-radius:8px}
+.loopRange .tool{padding:0 10px}
+.loopRange select{background:var(--surface);border:1px solid #484655;padding:0 5px;cursor:pointer;color:white}
+#loopToggle{min-width:94px}
+.looping :is(#wave,#timeline):after{
+  content:"";position:absolute;inset:0 var(--loop-right) 0 var(--loop-left);pointer-events:none;
+  background:#b593ff24;box-shadow:inset 2px 0 #c1a4ff,inset -2px 0 #c1a4ff;
+}
+@media(max-width:430px){
+  .loopRange{gap:4px}
+  .loopRange select{padding:0}
+  .loopRange .tool{padding:0 6px}
+  #loopToggle{min-width:84px}
+}

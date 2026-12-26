@@ -253,7 +253,9 @@ export class Monitor{
         this.ticket=m.ticket;this.stems.length=m.levels.length;
         this.levels=m.levels;this.fx=m.fx;
         this.loop=m.loop;this.startAt=m.startAt;
-        this.length=Math.round(this.rate*m.duration);
+        this.begin=this.loop?Math.round(this.rate*(m.loopStart??0)):0;
+        const end=this.loop?(m.loopEnd??m.duration):m.duration;
+        this.length=Math.max(this.begin+1,Math.round(this.rate*end));
         this.cursor=Math.min(this.length-1,Math.round(this.rate*m.offset));
         this.mix=new Mixer(this.stems,m.levels,m.fx,m.offset);
         this.frames=0;
@@ -290,7 +292,8 @@ export class Monitor{
           this.notify({kind:'ended',ticket:this.ticket});
           return;
         }
-        this.cursor=0;this.mix=new Mixer(this.stems,this.levels,this.fx);
+        this.cursor=this.begin;
+        this.mix=new Mixer(this.stems,this.levels,this.fx,this.begin/this.rate);
         this.mix.peaks=this.peaks;
       }
     }
