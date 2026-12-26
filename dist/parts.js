@@ -1,3 +1,4 @@
+import {setKick} from './kick.js';
 import {partCount} from './project.js';
 
 function check(project,i){
@@ -16,6 +17,7 @@ export function duplicatePart(project,song,from,to){
   c.copies[to]=structuredClone(c.copies[from]??{
     voice:from,variation:c.variations[from],keys,rows:notes.map(e=>keys.map(k=>e[k]))
   });
+  setKick(c,to,c.kickTones?.[from]);
   setPiano(c,to,c.instruments?.[from]==='piano');
   p.volumes[to]=p.volumes[from];
   p.muted[to]=p.muted[from];

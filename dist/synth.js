@@ -1,3 +1,4 @@
+import {kickPlayer} from './kick.js';
 import {renderPiano} from './piano.js';
 import {renderVoice} from './voices.js';
 import {canPlay,renderSample} from './sampler.js';
@@ -200,15 +201,16 @@ function ambience(out, rate, part, genre, bpm, color) {
   }
 }
 
-function renderCore(config, events, track, sampleRate, frames) {
+function renderCore(config, events, track, sampleRate, frames, tone) {
   if(track===5||track===7)return renderStrings(config,events,track,sampleRate,frames);
   if(track===6||track===8)return renderElectronic(config,events,track,sampleRate,frames);
-  if(isArcade(config.genre))return renderArcade(config,events,track,sampleRate,frames);
+  if(isArcade(config.genre))return renderArcade(config,events,track,sampleRate,frames,tone);
   const {genre, seed, variations = [], bpm, mood} = config;
   const out = new Float32Array(frames);
   const rng = randomSource(seed ^ Math.imul(0x9e3779b1, track + 1) ^ Math.imul(0x85ebca6b, variations[track]));
   const spb = 60 * sampleRate / bpm;
   const color = {dark: 0.72, chill: 0.93, wistful: 0.86, dream: 0.96, bright: 1.08, intense: 1.15}[mood] || 1;
+  const kick=kickPlayer(track===3&&tone,events,sampleRate,spb);
   const kit = new Map();
   for (const {track: part, note, beat, length, velocity} of events) {
     if (track !== part || velocity <= 0 || length <= 0) continue;
@@ -218,6 +220,7 @@ function renderCore(config, events, track, sampleRate, frames) {
     if (part === 3) {
       const id = note * 2 + (rng() < 0.5 ? 1 : 0);
       if (!kit.has(id)) kit.set(id, drum(sampleRate, genre, note, rng));
+      if(kick&&note===36){kick(out,start,velocity);continue}
       const sound = kit.get(id);
       const end = Math.min(frames - start, sound.length);
       for (let i = 0; i < end; ++i) out[start + i] += sound[i] * velocity;
@@ -248,6 +251,7 @@ function renderCore(config, events, track, sampleRate, frames) {
 // spans a tempo change can occupy a different number of these logical beats.
 // Apply the precise stop once, after each core renderer's own ambience.
 export function renderTrack(config, events, track, sampleRate, frames, sample) {
+  const tone=config.kickTones?.[track];
   const piano=config.instruments?.[track]==='piano';
   const copy=config.copies?.[track];
   if(copy){
@@ -259,7 +263,7 @@ export function renderTrack(config, events, track, sampleRate, frames, sample) {
     track=voice;
   }
   const recorded=canPlay(sample);
-  if(!piano&&!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames);
+  if(!piano&&!config.pro&&!recorded&&track<9)return renderCore(config,events,track,sampleRate,frames,tone);
   const spb=sampleRate*60/config.bpm;
   const cuts=new Map(), notes=[];
   for(const e of events){
@@ -270,7 +274,7 @@ export function renderTrack(config, events, track, sampleRate, frames, sample) {
   const core=config.pro?{...config,genre:styles[config.genre]?.base??config.genre}:config;
   const out=recorded ? renderSample(config,notes,track,sampleRate,frames,sample)
     : piano ? renderPiano(notes,sampleRate,frames,spb)
-    : track<9 ? renderCore(core,notes,track,sampleRate,frames)
+    : track<9 ? renderCore(core,notes,track,sampleRate,frames,tone)
     : renderVoice(config,notes,track,sampleRate,frames);
   if(piano||recorded||track>=9){
     // Control coincident chord transients and remove DC from imported PCM.

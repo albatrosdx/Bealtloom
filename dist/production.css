@@ -152,8 +152,8 @@ input::file-selector-button{cursor:pointer;color:#ebdefe;background:#343049;bord
   #scroller:not(.scrollable){min-height:calc(9 * 42px)}
   #studio:not(.rich) #scroller:not(.scrollable){min-height:300px}
 }
-#tones:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:0 0 16px;background:#15151f;border:1px solid var(--line);border-radius:12px;padding:12px}
-#tones small{font-size:.72rem;margin:0}
-#tones .tool{font-size:.8rem;padding:0 9px}
-#tones button[aria-pressed=true]{background:#392d58;color:#e2ceff;box-shadow:inset 0 0 0 1px #b697ff}
-#toneHint{grid-column:1/-1}
+:is(#tones,#kickTones):not([hidden]){display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:0 0 16px;background:#15151f;border:1px solid var(--line);border-radius:12px;padding:12px}
+:is(#tones,#kickTones) small{font-size:.72rem;margin:0}
+:is(#tones,#kickTones) .tool{font-size:.8rem;padding:0 9px}
+:is(#tones,#kickTones) button[aria-pressed=true]{background:#392d58;color:#e2ceff;box-shadow:inset 0 0 0 1px #b697ff}
+#toneHint,#kickTones small:last-child{grid-column:1/-1}

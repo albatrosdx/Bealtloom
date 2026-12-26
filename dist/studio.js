@@ -1,5 +1,7 @@
 import {canUsePiano,setPiano} from './parts.js';
-import {previewTone} from './tone-preview.js';
+import {kickNames,drumPart,setKick} from './kick.js';
+import {renderTrack} from './synth.js';
+import {previewTone,playPreview} from './tone-preview.js';
 import {pianoRoll} from './piano-roll.js';
 import {barPreview} from './bar-preview.js';
 import {timedAutomation} from './automation.js';
@@ -140,6 +142,7 @@ function buildSettings(){
     const next=clone(project);
     for(let i=1;i<partCount(next.config);i++)next.config.variations[i]=(next.config.variations[i]+1+60*rnd(0,99999))%1800000000;
     for(let i=1;i<partCount(next.config);i++)if(!canUsePiano({},i))setPiano(next.config,i,false);
+    for(let i=1;i<partCount(next.config);i++)if(i!==3)setKick(next.config,i);
     if(next.config.copies)for(let i=1;i<partCount(next.config);i++)delete next.config.copies[i];
     next.solo=-1;
     replace(next,player.playing,'refresh');
@@ -252,7 +255,7 @@ function showSettings(){
   paint($('complexity'));paint($('tempo'));durationLabel();
 }
 function loadSettings(){
-  const {variations,seed,copies,automation,instruments,...rest}=project.config;
+  const {variations,seed,copies,automation,instruments,kickTones,...rest}=project.config;
   draft=clone(rest);
   if(isArcade(rest.genre)&&rest.layers===undefined)draft.layers=0;
   showSettings();
@@ -276,6 +279,7 @@ function buildTracks(){
     tag.querySelector('.regen').onclick=()=>{
       const next=clone(project);
       if(!canUsePiano({},i))setPiano(next.config,i,false);
+      if(i!==3)setKick(next.config,i);
       if(next.config.copies)delete next.config.copies[i];
       // Advance the signature pattern of each part, even after an undo.
       next.config.variations[i]=(project.config.variations[i]+1+rnd(0,99999)*60)%1800000000;
@@ -358,10 +362,11 @@ function applyMix(){
   energyGraph(levels);
   tracks.slice(0,levels.length).forEach(([name],i)=>{
     const patch=$('labels').children[i].querySelector('.patch');
-    patch.title=name+'の音源とEQ'+(project.config.instruments?.[i]?'（グランドピアノ）':'');
+    const kick=project.config.kickTones?.[i];
+    patch.title=name+'の音源とEQ'+(kick?'（キック・'+kickNames[kick]+'）':project.config.instruments?.[i]?'（グランドピアノ）':'');
     patch.setAttribute('aria-label',patch.title);
     const silent=levels[i]===0,btn=$('labels').children[i].querySelector('.mute');
-    $('labels').children[i].classList.toggle('sampled',!!project.samples?.[i]||!!project.config.instruments?.[i]);
+    $('labels').children[i].classList.toggle('sampled',!!kick||!!project.samples?.[i]||!!project.config.instruments?.[i]);
     press(btn,silent);
     setIcon(btn,silent?'mute':'speaker',name+(silent?'のミュートを解除':'をミュート'));
     $('rolls').children[i].classList.toggle('silent',silent);
@@ -823,6 +828,12 @@ function soundMenu(index,focusPart=false){
     <button class="tool" id="pianoTone">グランドピアノ</button><button class="tool" id="hearPiano">▶ 試聴</button>
     <small id="toneHint"></small>
   </div>
+  <div id="kickTones" hidden>
+    <strong>キック</strong><small>強弱をつけて4打試聴</small>
+    ${Object.entries({'':'既定のキック',...kickNames}).map(([id,name])=>
+      `<button class="tool" data-kick="${id}">${name}</button><button class="tool" aria-label="${name}を試聴" data-hit="${id}">▶ 試聴</button>`).join('')}
+    <small>ピアノロールの「キック」行（36）の音だけが変わります。</small>
+  </div>
   <div id="bands" class="dials"></div>
   <div class="sampler"><div class="row"><strong id="sampleLabel">合成音</strong><button id="clearSample" class="tool">合成音に戻す</button></div>
   <label class="sampleInput">単音の録音を読み込む<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" id="samplePick"></label>
@@ -861,6 +872,25 @@ function soundMenu(index,focusPart=false){
       choose();rerender();
     };
   }
+  for(const button of all('[data-kick]')){
+    button.onclick=()=>{
+      if(picker.disabled)return;
+      setKick(project.config,index,button.dataset.kick);
+      choose();rerender();
+    };
+  }
+  for(const button of all('[data-hit]')){
+    button.onclick=()=>{
+      const stopping=playingButton===button;
+      silence();
+      if(stopping)return;
+      const c={...project.config,kickTones:{...project.config.kickTones}};
+      setKick(c,index,button.dataset.hit);
+      const notes=[1,.55,.82,1].map((velocity,n)=>({track:index,note:36,velocity,beat:n*c.bpm/120,length:.25}));
+      stopPreview=playPreview(player,renderTrack(c,notes,index,32000,67200),32000,silence);
+      playingButton=button;button.textContent='■ 停止';
+    };
+  }
   function choose(){
     silence();
     chooser.value=index;
@@ -868,6 +898,8 @@ function soundMenu(index,focusPart=false){
     sliders($('bands'),[['低域',-12,12,' dB'],['中域',-12,12,' dB'],['高域',-12,12,' dB']],fx.eq[index],change);
     const v=project.samples?.[index];
     const piano=project.config.instruments?.[index]==='piano';
+    $('kickTones').hidden=!!v||!drumPart(project.config,index);
+    for(const b of all('[data-kick]'))press(b,b.dataset.kick===(project.config.kickTones?.[index]??''));
     $('tones').hidden=!canUsePiano(project.config,index);
     press($('pianoTone'),piano);press($('defaultTone'),!piano&&!v);
     $('hearDefault').disabled=$('hearPiano').disabled=!song.events.some(e=>e.track===index);
@@ -897,6 +929,7 @@ function soundMenu(index,focusPart=false){
       const id=await storeSample(decoded);
       if(!modal.open||!picker.isConnected)return;
       sampleCache.set(id,decoded);
+      setKick(project.config,i);
       setPiano(project.config,i,false);
       project.samples??={};
       project.samples[i]={id,name:file.name,root:+root.value,loop:loop.getAttribute('aria-pressed')==='true'};
@@ -908,7 +941,7 @@ function soundMenu(index,focusPart=false){
   modal.addEventListener('close',()=>{silence();remember(original);persist()},{once:true});
   $('resetFx').onclick=()=>{project.fx=defaultFx();player.mix(levelsFor(project),mixSettings());modal.close();toast('音響と全パートのEQをリセットしました')};
   if(focusPart){
-    const target=$('tones').hidden?chooser:$('tones');
+    const target=!$('kickTones').hidden?$('kickTones'):$('tones').hidden?chooser:$('tones');
     target.scrollIntoView({block:'center'});
   }
 }

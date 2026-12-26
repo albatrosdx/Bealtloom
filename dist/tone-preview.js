@@ -13,10 +13,14 @@ export function previewTone(player,config,song,index,piano,done){
   }));
   const c={...config,instruments:{...config.instruments}};
   setPiano(c,index,piano);
+  return playPreview(player,renderTrack(c,phrase,index,rate,4*rate),rate,done);
+}
+
+export function playPreview(player,data,rate,done){
   player.unlock();
   player.pause();
   const ctx=player.ctx,source=ctx.createBufferSource(),level=ctx.createGain();
-  const data=renderTrack(c,phrase,index,rate,4*rate);
+
   let power=0,peak=0;
   for(const x of data){power+=x*x;peak=Math.max(peak,Math.abs(x))}
   level.gain.value=Math.min(.62/peak,.088*Math.sqrt(data.length/power),4);

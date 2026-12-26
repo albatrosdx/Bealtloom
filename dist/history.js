@@ -1,3 +1,4 @@
+import {drumPart,kickNames} from './kick.js';
 import {canUsePiano} from './parts.js';
 import {validAutomation} from './automation.js';
 import {genres,moods,partCount,tracks,arcadeLengths} from './project.js';
@@ -33,6 +34,9 @@ export function validProject(p){
   const count=partCount(c),fx=p.fx;
   if(!integer(p.solo,-1,count-1)||!list(p.volumes,count,n=>integer(n,0,100))||
     !list(p.muted,p.volumes.length,flag)||!list(c.variations,p.volumes.length,Number.isSafeInteger))return false;
+  if(c.kickTones!==undefined&&(!record(c.kickTones)||!Object.entries(c.kickTones).every(([i,id])=>
+    String(+i)===i&&integer(+i,0,p.volumes.length-1)&&typeof id==='string'&&Object.hasOwn(kickNames,id)&&
+    drumPart(c,+i)&&!p.samples?.[i])))return false;
   if(c.instruments!==undefined&&(!record(c.instruments)||!Object.entries(c.instruments).every(([i,id])=>
     String(+i)===i&&integer(+i,0,p.volumes.length-1)&&id==='piano'&&canUsePiano(c,+i)&&!p.samples?.[i])))return false;
   if(c.automation!==undefined&&!validAutomation(c.automation,c.bars,p.volumes.length))return false;
