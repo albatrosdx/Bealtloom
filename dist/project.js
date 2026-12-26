@@ -87,6 +87,13 @@ export function arcadeDemo(){
   return p;
 }
 export const levelsFor=p=>p.volumes.slice(0,partCount(p.config)).map((volume,i)=>(p.solo<0?!p.muted[i]:i===p.solo)?volume/100:0);
+export function toggleMute(project,i){
+  // The button reflects the audible level, including solo and zero volume.
+  const audible=levelsFor(project)[i]>0;
+  project.solo=-1;
+  project.muted[i]=audible;
+  if(!audible&&!project.volumes[i])project.volumes[i]=80;
+}
 export function scoreData({config,title},song,levels){
   const ms=beat=>msAt(song,beat), span=(start,len)=>song.tempos?Number((ms(start+len)-ms(start)).toFixed(3)):ms(len);
   return {
