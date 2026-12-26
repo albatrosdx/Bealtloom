@@ -11,7 +11,7 @@ function validCopy(copy,slots,bars){
   const {keys,rows}=copy;
   if(!Array.isArray(keys)||keys.length>columns.length||new Set(keys).size!==keys.length||
     !keys.every(k=>columns.includes(k))||!columns.slice(0,4).every(k=>keys.includes(k))||
-    !Array.isArray(rows)||!rows.length)return false;
+    !Array.isArray(rows))return false;
   const [beat,length,note,velocity]=columns.map(k=>keys.indexOf(k));
   return rows.every(row=>Array.isArray(row)&&row.length===keys.length&&
     row.every((v,i)=>keys[i]==='articulation'?v==null||typeof v==='string':v==null||Number.isFinite(v))&&

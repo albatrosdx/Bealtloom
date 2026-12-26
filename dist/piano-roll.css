@@ -1,0 +1,40 @@
+dialog.pianoDialog{width:min(980px,96vw);padding:16px}
+#piano{font-size:.85rem}
+.prLine,#prForm{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+#piano button,#piano select,#piano input{background:var(--surface);border:1px solid #494757;border-radius:8px;height:38px;padding:0 9px;font-size:inherit;margin:0}
+#piano button:hover,#piano button[aria-pressed=true],#piano #prApply{background:var(--active);border-color:var(--purple)}
+#prPart{flex:1}
+#prDelete{margin-left:auto!important;color:#ffabc2}
+#prStatus{font-variant-numeric:tabular-nums;color:var(--muted)}
+#prForm{align-items:end}
+#prForm label{flex:1;min-width:0;font-size:.8rem}
+#prForm select,#prForm input{display:block;width:100%}
+#prView{height:clamp(190px,42dvh,460px);overflow:auto;background:var(--bg);border:1px solid #454455;border-radius:9px;overscroll-behavior:contain}
+#prView:focus-visible{outline:2px solid var(--purple)}
+#prBoard{position:relative;user-select:none;-webkit-user-select:none;cursor:crosshair;background:
+ linear-gradient(to right,#706783 1px,transparent 1px) 54px 0/384px 100%,
+ linear-gradient(to right,#454254 1px,transparent 1px) 54px 0/96px 100%,
+ linear-gradient(to right,#292834 1px,transparent 1px) 54px 0/var(--step) 100%,
+ linear-gradient(#33313e 1px,transparent 1px) 0 0/100% 28px}
+#prTime,#prKeys{position:sticky;background:var(--surface);font-size:12px;line-height:28px;cursor:default}
+#prTime{display:flex;top:0;z-index:4;padding-left:54px}
+#prTime span{flex:0 0 384px;border-left:1px solid #786998;padding-left:8px;background:repeating-linear-gradient(90deg,#494554 0 1px,transparent 1px 96px)}
+#prKeys{left:0;width:54px;z-index:3;text-align:center}
+#prKeys span{display:block;height:28px;border-bottom:1px solid #15151c}
+#prKeys .sharp{background:#101015;color:#aba7c0}
+#prNotes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#prNotes div{position:absolute;height:24px;margin-top:2px;background:var(--tone);border-radius:5px;border:1px solid #101015;touch-action:none;pointer-events:auto;cursor:grab;opacity:.83}
+#prNotes div.chosen{outline:2px solid white;z-index:1;opacity:1}
+#prNotes i{position:absolute;right:0;top:0;width:min(42%,15px);height:100%;border-right:4px solid #17122377;cursor:ew-resize}
+@media(max-width:600px){
+  dialog.pianoDialog{padding:12px;max-height:96dvh}
+  .pianoDialog #content{margin-top:8px}
+  #piano #prPart{flex-basis:100%}
+  #piano button,#piano select,#piano input{padding:0 6px}
+  #piano #prForm input,#piano #prForm select{font-size:16px}
+  #prForm label{flex-basis:30%}
+  #prForm button{flex:1}
+  .partModes #rollMode{font-size:.76rem}
+}
+#prHead{pointer-events:none;position:absolute;left:54px;top:28px;bottom:0;width:2px;background:#fff9ba;z-index:2}
+.choices.partModes{grid-template-columns:repeat(3,minmax(0,1fr))}

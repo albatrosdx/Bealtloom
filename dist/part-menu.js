@@ -1,17 +1,17 @@
 import {tracks,partCount} from './project.js';
 import {duplicatePart,editParts} from './parts.js';
 
-export function partMenu(project,song,showDialog,commit){
+export function partMenu(project,song,showDialog,commit,openRoll){
   const $=id=>document.getElementById(id);
   const count=partCount(project.config),sizes=Array(count).fill(0);
   for(const e of song.events)sizes[e.track]++;
   const name=i=>(i+1)+' '+tracks[i][0];
   const labels=sizes.map((n,i)=>{
     const copy=project.config.copies?.[i];
-    return name(i)+(copy?' ← '+tracks[copy.voice][0]:'')+' · '+n+'音';
+    return name(i)+(copy&&copy.voice!==i?' ← '+tracks[copy.voice][0]:'')+' · '+n+'音';
   });
   showDialog('パート編集',`
-    <div class="choices partModes"><button id="bulkMode">一括編集</button><button id="copyMode">複製</button></div>
+    <div class="choices partModes"><button id="rollMode">ピアノロール</button><button id="bulkMode">一括編集</button><button id="copyMode">複製</button></div>
     <form id="bulkForm">
       <div class="row partActions"><strong id="selection" role="status"></strong>
         <button class="tool" type="button" id="checkAll">全選択</button>
@@ -37,6 +37,7 @@ export function partMenu(project,song,showDialog,commit){
     $('bulkMode').setAttribute('aria-pressed',String(!copy));
     $('copyMode').setAttribute('aria-pressed',String(copy));
   }
+  $('rollMode').onclick=()=>openRoll(selected()[0]??0);
   $('bulkMode').onclick=()=>mode(false);
   $('copyMode').onclick=()=>mode(true);
   mode(false);
