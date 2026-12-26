@@ -76,7 +76,18 @@ export const instruments={
   piano:{label:'グランドピアノ',program:0},
   supersaw:{label:'スーパーソウ',program:81},
   strings:{label:'ストリングス',program:48},
-  epiano:{label:'エレキピアノ',program:4}
+  epiano:{label:'エレキピアノ',program:4},
+  sub:{label:'サブベース',program:38,group:'シンセベース'},
+  wobble:{label:'ウォブルベース',program:39,group:'シンセベース'},
+  acoustic:{label:'アコースティック',program:25,group:'ギター'},
+  clean:{label:'クリーンエレキ',program:27,group:'ギター'},
+  overdrive:{label:'歪みギター',program:29,group:'ギター'},
+  choir:{label:'幻想コーラス',program:52,group:'合唱・オルガン'},
+  pipe:{label:'パイプオルガン',program:19,group:'合唱・オルガン'},
+  drawbar:{label:'ドローバーオルガン',program:16,group:'合唱・オルガン'},
+  koto:{label:'琴',program:107,group:'和楽器'},
+  shakuhachi:{label:'尺八',program:77,group:'和楽器'},
+  taiko:{label:'和太鼓',program:116,group:'和楽器'}
 };
 
 export function setInstrument(config,i,id){

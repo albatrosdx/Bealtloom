@@ -71,6 +71,7 @@ const sampleCache=new Map();
 const groupNames=['すべて','主旋律','管弦楽','電子音','リズム'];
 const groups=[[0,5,10,9,6,11,12,18,1,7,14,13,16,15,4,21,22,19,23,2,3,8,17,20],[0,5,10,9,6,18],[1,7,14,13,11,16,15],[4,12,21,22,19,23],[2,3,8,17,20]];
 const defaultFx=()=>({width:110,reverb:19,delay:12,sidechain:32,master:true,compress:true,eq:tracks.map(()=>[0,0,0])});
+const toneGroup=id=>instruments[id]?.group??'基本の楽器';
 const toneOptions=['default',...Object.keys(instruments)].map(id=>({
   id,label:instruments[id]?.label??'既定の音色',hear:'hear'+id[0].toUpperCase()+id.slice(1)
 }));
@@ -829,6 +830,9 @@ function soundMenu(index,focusPart=false){
   <div class="row partTitle"><h3>パート別の音源とEQ</h3><div class="select"><select aria-label="音響パート" id="fxTrack"></select>${ico('down')}</div></div>
   <div id="tones">
     <strong>音色</strong><small>同じフレーズを4秒試聴</small>
+    <div class="select" style="grid-column:1/-1"><select id="toneGroup" aria-label="音色の分類">
+      ${[...new Set(Object.keys(instruments).map(toneGroup))].map(name=>`<option>${name}</option>`).join('')}
+    </select>${ico('down')}</div>
     ${toneOptions.map(({id,label,hear})=>`<button class="tool" id="${id}Tone">${label}</button>
       <button class="tool" id="${hear}" aria-label="${label}を試聴">▶ 試聴</button>`).join('')}
     <small id="toneHint"></small>
@@ -870,6 +874,14 @@ function soundMenu(index,focusPart=false){
     button.setAttribute('aria-label','試聴を停止');
     button.textContent='■ 停止';
   }
+  const category=$('toneGroup');
+  function filterTones(){
+    silence();
+    for(const {id,hear} of toneOptions){
+      $(id+'Tone').hidden=$(hear).hidden=id!=='default'&&toneGroup(id)!==category.value;
+    }
+  }
+  category.onchange=filterTones;
   for(const {id,hear} of toneOptions){
     const tone=id==='default'?undefined:id;
     const button=$(hear);
@@ -915,6 +927,8 @@ function soundMenu(index,focusPart=false){
     $('kickTones').hidden=!!v||!drumPart(project.config,index);
     for(const b of all('[data-kick]'))press(b,b.dataset.kick===(project.config.kickTones?.[index]??''));
     const tone=project.config.instruments?.[index];
+    category.value=toneGroup(tone);
+    filterTones();
     $('tones').hidden=!canUseInstrument(project.config,index);
     const empty=!song.events.some(e=>e.track===index);
     for(const {id,hear} of toneOptions){
