@@ -1,3 +1,4 @@
+import {envelope} from './envelope.js';
 // Shared by the audio thread, browser compatibility path and offline WAV writer.
 // Process at the synthesis rate, then convert the stereo result to the device rate.
 export const PAN=[-.04,-.24,0,0,.34,-.41,.45,.19,-.35,-.38,.18,.32,-.27,.15,-.16,
@@ -99,6 +100,7 @@ export class Mixer{
   configure(levels,fx={},initial=false){
     this.width=cap((fx.width??100)/100,0,1.6);
     this.reverb=cap((fx.reverb??0)/100,0,1);
+    this.wet=envelope(fx.automation?.reverb,this.rate);
     this.echo=cap((fx.delay??0)/100,0,1);
     this.duck=levels[3]>0?cap((fx.sidechain??0)/100,0,1):0;
     this.master=!!fx.master;
@@ -113,6 +115,7 @@ export class Mixer{
     while(this.kicks[this.kick]<this.pos)this.kick++;
     this.channels.forEach((ch,i)=>{
       const [l,r]=stereo(i,this.width),eq=fx.eq?.[i]??[];
+      ch.volume=envelope(fx.automation?.[i],this.rate);
       ch.targetL=l*(levels[i]??0); ch.targetR=r*(levels[i]??0);
       if(initial){ch.l=ch.targetL;ch.r=ch.targetR}
       ch.low=db(eq[0]);ch.mid=db(eq[1]);ch.high=db(eq[2]);
@@ -140,6 +143,7 @@ export class Mixer{
           x=lo*ch.low+(full-lo)*ch.mid+(x-full)*ch.high;
         }
         if(smooth){l+=this.slew*(ch.targetL-l);r+=this.slew*(ch.targetR-r)}
+        if(ch.volume)x*=ch.volume(this.pos+j);
         const a=x*l,b=x*r;
         L[j]+=a;R[j]+=b;
         if(this.peaks)peak=Math.max(peak,Math.abs(a),Math.abs(b));
@@ -169,7 +173,8 @@ export class Mixer{
         this.delayPos=(p+1)%lenD;
         l+=dl*this.echo*.64;r+=dr*this.echo*.64;
       }
-      if(this.reverb){
+      if(this.wet||this.reverb){
+        const wet=this.wet?this.wet(now):this.reverb;
         for(let j=0;j<4;j++)a[j]+=this.damping*(room[j][h[j]]-a[j]);
         const sum=.5*(a[0]+a[1]+a[2]+a[3]);
         room[0][h[0]]=.47*l+.73*(sum-a[0]);
@@ -177,7 +182,7 @@ export class Mixer{
         room[2][h[2]]=-.31*r+.73*(sum-a[2]);
         room[3][h[3]]=.31*l+.73*(sum-a[3]);
         for(let j=0;j<4;j++)if(++h[j]===room[j].length)h[j]=0;
-        l+=(a[0]+a[2])*this.reverb*.74;r+=(a[1]-a[3])*this.reverb*.74;
+        l+=(a[0]+a[2])*wet*.74;r+=(a[1]-a[3])*wet*.74;
       }
       if(this.compress){
         this.eqL+=this.low*(l-this.eqL);this.eqR+=this.low*(r-this.eqR);
