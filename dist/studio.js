@@ -7,6 +7,7 @@ import {barPreview} from './bar-preview.js';
 import {timedAutomation} from './automation.js';
 import {automationEditor} from './automation-editor.js';
 import {projectOptions,bindProjectMenu} from './project-menu.js';
+import {arranger} from './arranger.js';
 import {partMenu} from './part-menu.js';
 import {createHistory,validProject} from './history.js';
 import {historyDialog} from './history-view.js';
@@ -143,6 +144,7 @@ function buildSettings(){
   $('character').onclick=characterMenu;
   $('fx').onclick=()=>soundMenu(0);
   $('backing').onclick=()=>{
+    if(Object.keys(project.config.copies??{}).some(i=>+i>0&&+i<partCount(project.config))&&!confirm('メロディ以外の表示中パートの手編集・複製も全小節で置き換えますか？'))return;
     const next=clone(project);
     for(let i=1;i<partCount(next.config);i++)next.config.variations[i]=(next.config.variations[i]+1+60*rnd(0,99999))%1800000000;
     for(let i=1;i<partCount(next.config);i++)resetPartVoice(next.config,i);
@@ -257,7 +259,7 @@ function showSettings(){
   paint($('complexity'));paint($('tempo'));durationLabel();
 }
 function loadSettings(){
-  const {variations,seed,copies,automation,instruments,kickTones,...rest}=project.config;
+  const {variations,seed,copies,automation,instruments,kickTones,sectionOrder,chords,...rest}=project.config;
   draft=clone(rest);
   if(isArcade(rest.genre)&&rest.layers===undefined)draft.layers=0;
   showSettings();
@@ -279,6 +281,7 @@ function buildTracks(){
       remember(before);applyMix();persist();
     };
     tag.querySelector('.regen').onclick=()=>{
+      if(project.config.copies?.[i]&&!confirm(name+'の手編集・複製を全小節で置き換えますか？'))return;
       const next=clone(project);
       resetPartVoice(next.config,i);
       // Advance the signature pattern of each part, even after an undo.
@@ -521,7 +524,8 @@ $('partEdit').onclick=()=>partMenu(project,song,showDialog,commitParts,i=>pianoR
   commit:(next,track)=>replace(next,player.playing,track),
   back:()=>restore(undo,redo),forward:()=>restore(redo,undo)
 }),i=>
-  barPreview(project,song,showDialog,player,activeSamples(),commitParts,i));
+  barPreview(project,song,showDialog,player,activeSamples(),commitParts,i),
+  mode=>arranger(mode,project,song,showDialog,player,activeSamples(),commitParts,next=>versions.save(next,true)));
 function commitParts(next,message,target,playing=player.playing){
   modal.close();
   if(equal(next,project))return toast('変更はありません');
