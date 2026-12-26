@@ -1,3 +1,4 @@
+import {barPreview} from './bar-preview.js';
 import {partMenu} from './part-menu.js';
 import {createHistory,validProject} from './history.js';
 import {historyDialog} from './history-view.js';
@@ -497,18 +498,20 @@ $('undo').onclick=()=>restore(undo,redo);
 $('redo').onclick=()=>restore(redo,undo);
 
 const modal=$('dialog');
-$('partEdit').onclick=()=>partMenu(project,song,showDialog,(next,message,target)=>{
+$('partEdit').onclick=()=>partMenu(project,song,showDialog,commitParts,()=>
+  barPreview(project,song,showDialog,player,activeSamples(),commitParts));
+function commitParts(next,message,target,playing=player.playing){
   modal.close();
   if(equal(next,project))return toast('変更はありません');
   if(target!==undefined){
     group=0;
-    replace(next,player.playing,target);
+    replace(next,playing,target);
   }else{
     const previous=project;
     project=next;remember(previous);applyMix();persist();
   }
   toast(message+'（元に戻す可）');
-});
+}
 function showDialog(title,markup){
   modal.className='';modal.scrollTop=0;
   $('modalTitle').textContent=title;

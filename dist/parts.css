@@ -21,3 +21,11 @@
 #copyForm label{display:block}
 #content #partVolume,#partMute,#copyForm select{display:block;width:100%;margin-top:4px;background:var(--surface);border:1px solid #494757;border-radius:8px;height:42px;padding:0 8px;font-size:1rem}
 #copyNotice{color:#ffbf96}
+.partModes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#barEdit{display:grid;gap:14px}
+#barEdit .partFields,#barEdit p{margin:0}
+#barEdit .row{gap:12px}
+#barEdit .tool{flex:none}
+#barEdit select{display:block;width:100%;margin-top:5px;background:var(--surface);border:1px solid #494757;border-radius:8px;height:44px;padding:0 8px;font-size:1rem}
+#barEdit .choices button,.partModes button{min-height:44px;padding:0 2px}
+@media(max-width:380px){#barEdit .choices button,.partModes button{font-size:.78rem}}
