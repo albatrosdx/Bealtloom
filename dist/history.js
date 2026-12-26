@@ -1,3 +1,4 @@
+import {validAutomation} from './automation.js';
 import {genres,moods,partCount,tracks,arcadeLengths} from './project.js';
 
 const integer=(n,low,high)=>Number.isInteger(n)&&n>=low&&n<=high;
@@ -31,6 +32,7 @@ export function validProject(p){
   const count=partCount(c),fx=p.fx;
   if(!integer(p.solo,-1,count-1)||!list(p.volumes,count,n=>integer(n,0,100))||
     !list(p.muted,p.volumes.length,flag)||!list(c.variations,p.volumes.length,Number.isSafeInteger))return false;
+  if(c.automation!==undefined&&!validAutomation(c.automation,c.bars,p.volumes.length))return false;
   // Smaller arrangements keep the inactive slots for later expansion.
   if(c.copies!==undefined&&(!record(c.copies)||!Object.entries(c.copies).every(([key,copy])=>
     String(+key)===key&&integer(+key,0,p.volumes.length-1)&&validCopy(copy,p.volumes.length,c.bars))))return false;

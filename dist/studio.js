@@ -1,3 +1,5 @@
+import {timedAutomation} from './automation.js';
+import {automationEditor} from './automation-editor.js';
 import {partMenu} from './part-menu.js';
 import {createHistory,validProject} from './history.js';
 import {historyDialog} from './history-view.js';
@@ -63,8 +65,9 @@ const groups=[[0,5,10,9,6,11,12,18,1,7,14,13,16,15,4,21,22,19,23,2,3,8,17,20],[0
 const defaultFx=()=>({width:110,reverb:19,delay:12,sidechain:32,master:true,compress:true,eq:tracks.map(()=>[0,0,0])});
 let kicks=[];
 function mixSettings(){
-  if(!project.fx&&!project.config.pro)return;
-  return {...(project.fx??defaultFx()),bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
+  const automation=timedAutomation(project.config,song);
+  if(!project.fx&&!project.config.pro)return automation?{automation}:undefined;
+  return {...(project.fx??defaultFx()),automation,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
 }
 const activeSamples=()=>Object.fromEntries(Object.entries(project.samples??{}).filter(([,v])=>sampleCache.has(v.id)).map(([i,v])=>[i,{...sampleCache.get(v.id),root:v.root,loop:v.loop}]));
 function fresh(){
@@ -243,7 +246,7 @@ function showSettings(){
   paint($('complexity'));paint($('tempo'));durationLabel();
 }
 function loadSettings(){
-  const {variations,seed,copies,...rest}=project.config;
+  const {variations,seed,copies,automation,...rest}=project.config;
   draft=clone(rest);
   if(isArcade(rest.genre)&&rest.layers===undefined)draft.layers=0;
   showSettings();
@@ -481,7 +484,7 @@ function restore(stack,other){
     display(player.playing,prev.config.seed===next.config.seed?'refresh':null);
     restoreSamples();return;
   }
-  if(equal(project.config,prev.config)){
+  if(equal({...project.config,automation:undefined},{...prev.config,automation:undefined})){
     $('name').textContent=$('name').title=project.title;applyMix();persist();
   }else{
     const {variations:a,layers:la,...c}=prev.config,{variations:b,layers:lb,...d}=next.config;
@@ -785,7 +788,7 @@ async function restoreSamples(){
 }
 function soundMenu(index,focusPart=false){
   const fx=clone(project.fx??defaultFx()),original=clone(project);
-  showDialog('音響・EQ',`<div class="dials" id="globalFx"></div>
+  showDialog('音響・EQ',`<div id="automation"></div><div class="dials" id="globalFx"></div>
   <div class="choices toggles" id="dynamics"></div>
   <div class="row partTitle"><h3>パート別の音源とEQ</h3><div class="select"><select aria-label="音響パート" id="fxTrack"></select>${ico('down')}</div></div>
   <div id="bands" class="dials"></div>
@@ -795,6 +798,9 @@ function soundMenu(index,focusPart=false){
   <small id="sampleInfo" role="status">12秒・16MB以内のWAVなど。音源はこのブラウザ内に保存します。</small></div>
   <div class="tools"><button id="resetFx" class="tool">音響をリセット</button><button class="primary" id="commitFx">完了</button></div>`);
   modal.className='wide';
+  automationEditor($('automation'),project,song,index,player,togglePlay,()=>{
+    player.mix(levelsFor(project),mixSettings());persist();
+  });
   const change=()=>{project.fx=fx;player.mix(levelsFor(project),mixSettings());persist(true)};
   sliders($('globalFx'),{width:['ステレオ幅',0,160,'%'],reverb:['リバーブ',0,100,'%'],delay:['ディレイ',0,100,'%'],sidechain:['サイドチェイン',0,100,'%']},fx,change);
   toggles($('dynamics'),{compress:'マルチバンド圧縮',master:'自動マスタリング'},fx,change);
