@@ -69,10 +69,13 @@ function ceiling(x){
   return v<=.76?x:Math.sign(x)*(.76+.12*Math.tanh((v-.76)/.12));
 }
 export class Mixer{
-  constructor(stems,levels,fx,offset=0){
+  constructor(stems,levels,fx,offset=0,until=Infinity){
     this.stems=stems;
     const {sampleRate:rate,length}=stems[0];
     this.rate=rate;this.end=length;
+    // Block prefetch must not meter or interpolate audio beyond the loop.
+    // Retain the original song end for the file fade.
+    this.readEnd=Math.min(length,Math.round(until*rate));
     this.pos=Math.round(offset*rate);
     this.low=pole(rate,185);this.hi=pole(rate,3280);
     this.slew=ease(rate,.006);
@@ -129,6 +132,7 @@ export class Mixer{
       let l=ch.l,r=ch.r,lo=ch.lo,full=ch.full;
       const smooth=l!==ch.targetL||r!==ch.targetR;
       const {pcm,scale}=src;
+      let peak=0;
       for(let j=0;j<len;j++){
         let x=pcm[start+j]*scale;
         if(ch.active){
@@ -136,15 +140,18 @@ export class Mixer{
           x=lo*ch.low+(full-lo)*ch.mid+(x-full)*ch.high;
         }
         if(smooth){l+=this.slew*(ch.targetL-l);r+=this.slew*(ch.targetR-r)}
-        L[j]+=x*l;R[j]+=x*r;
+        const a=x*l,b=x*r;
+        L[j]+=a;R[j]+=b;
+        if(this.peaks)peak=Math.max(peak,Math.abs(a),Math.abs(b));
       }
+      if(this.peaks)this.peaks[n]=Math.max(this.peaks[n],peak);
       ch.lo=lo;ch.full=full;
       ch.l=Math.abs(l-ch.targetL)<1e-6?ch.targetL:l;
       ch.r=Math.abs(r-ch.targetR)<1e-6?ch.targetR:r;
     }
   }
   process(){
-    const len=Math.min(QUANTUM,this.end-this.pos,BLOCK-this.pos%BLOCK);
+    const len=Math.min(QUANTUM,this.readEnd-this.pos,BLOCK-this.pos%BLOCK);
     if(len<=0)return false;
     this.sum(len);
     const room=this.room,h=this.head,a=this.air;
@@ -220,6 +227,10 @@ export class Mixer{
       }
       const l=cubic(this.prevL,this.curL,this.nextL,this.farL,this.phase);
       const r=cubic(this.prevR,this.curR,this.nextR,this.farR,this.phase);
+      if(this.peaks){
+        const master=this.channels.length;
+        this.peaks[master]=Math.max(this.peaks[master],Math.abs(l),Math.abs(r));
+      }
       left[i]=this.master?ceiling(l):limit(l);
       right[i]=this.master?ceiling(r):limit(r);
       this.phase+=step;
@@ -245,9 +256,13 @@ export class Monitor{
         this.ticket=m.ticket;this.stems.length=m.levels.length;
         this.levels=m.levels;this.fx=m.fx;
         this.loop=m.loop;this.startAt=m.startAt;
-        this.length=Math.round(this.rate*m.duration);
+        this.begin=this.loop?Math.round(this.rate*(m.loopStart??0)):0;
+        const end=this.loop?(m.loopEnd??m.duration):m.duration;
+        this.length=Math.max(this.begin+1,Math.round(this.rate*end));
         this.cursor=Math.min(this.length-1,Math.round(this.rate*m.offset));
-        this.mix=new Mixer(this.stems,m.levels,m.fx,m.offset);
+        this.mix=new Mixer(this.stems,m.levels,m.fx,m.offset,this.loop?end:Infinity);
+        this.frames=0;
+        this.peaks=this.mix.peaks=m.meter?new Float64Array(m.levels.length+1):null;
         this.starting=true;break;
       }
     }
@@ -266,13 +281,23 @@ export class Monitor{
       const count=Math.min(l.length-off,this.length-this.cursor);
       this.mix.read(l,r,this.rate,count,off);
       off+=count;this.cursor+=count;
+      // Accumulate every sample, including short transients and the final partial window.
+      if(this.peaks){
+        this.frames+=count;
+        if(this.frames>=this.rate/20||(!this.loop&&this.cursor>=this.length)){
+          this.notify({kind:'peaks',ticket:this.ticket,peaks:this.peaks.slice()});
+          this.peaks.fill(0);this.frames=0;
+        }
+      }
       if(this.cursor>=this.length){
         if(!this.loop){
           this.mix=null;
           this.notify({kind:'ended',ticket:this.ticket});
           return;
         }
-        this.cursor=0;this.mix=new Mixer(this.stems,this.levels,this.fx);
+        this.cursor=this.begin;
+        this.mix=new Mixer(this.stems,this.levels,this.fx,this.begin/this.rate,this.length/this.rate);
+        this.mix.peaks=this.peaks;
       }
     }
   }

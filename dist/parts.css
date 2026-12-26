@@ -1,0 +1,23 @@
+.trackbar{flex-wrap:wrap;row-gap:6px}
+.trackbar .tools{margin-left:auto;flex-wrap:wrap}
+@media(max-width:480px){
+  .trackbar #partStats{order:0;width:auto}
+  .trackbar .tools{width:100%;justify-content:space-between}
+}
+@media(max-width:355px){
+  .trackbar #mixer .ico{display:none}
+  .trackbar .tool{padding:0 4px}
+  .trackbar .tools{gap:1px}
+}
+.partModes,.partFields,#partList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.partActions{margin:14px 0 8px;gap:6px;flex-wrap:wrap}
+.partActions strong{margin-right:auto}
+#partList{max-height:35vh;overflow:auto;overscroll-behavior:contain;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));padding:3px}
+#partList label{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:9px;font-size:.84rem;cursor:pointer;line-height:1.4}
+#partList label:has(:checked){border-color:var(--part);background:color-mix(in srgb,var(--part) 10%,transparent)}
+#partList b{font-size:.76rem;color:var(--part);font-weight:500}
+#content #partList input{width:17px;height:17px;flex:none;margin:0;padding:0;accent-color:var(--part)}
+.partFields,#copyForm label,#copyNotice{margin-top:14px}
+#copyForm label{display:block}
+#content #partVolume,#partMute,#copyForm select{display:block;width:100%;margin-top:4px;background:var(--surface);border:1px solid #494757;border-radius:8px;height:42px;padding:0 8px;font-size:1rem}
+#copyNotice{color:#ffbf96}

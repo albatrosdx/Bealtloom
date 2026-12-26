@@ -11,6 +11,10 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="production.css">
+  <link rel="stylesheet" href="parts.css">
+  <link rel="stylesheet" href="history.css">
+  <link rel="stylesheet" href="meters.css">
+  <link rel="stylesheet" href="loop.css">
   <script type="module" src="studio.js"></script>
 </head>
 <body>
@@ -166,17 +170,25 @@
           <span id="bpmNow"></span>
         </div>
         <div class="row energy"><span>盛り上がり</span><button id="energy" aria-label="盛り上がりグラフから再生位置を変更"></button></div>
+        <div class="row loopRange" role="group" aria-label="ループ範囲（小節）">
+          <button class="tool" id="loopToggle" aria-pressed="false">ループ OFF</button>
+          <select id="loopFirst" aria-label="開始小節"></select>〜<select id="loopLast" aria-label="終了小節（含む）"></select>小節
+          <button class="tool" id="loopAll" title="全曲をループ">全曲</button>
+        </div>
         <div id="candidates" hidden></div>
         <div class="row trackbar">
           <h2><i data-icon="layers"></i>トラック</h2>
           <span id="partStats"></span>
           <div class="tools">
+            <button id="history" class="tool" title="自動保存の履歴">履歴</button>
             <button id="undo" class="icon" title="元に戻す" aria-label="元に戻す" disabled><i data-icon="undo"></i></button>
             <button id="redo" class="icon" title="やり直す" aria-label="やり直す" disabled><i data-icon="redo"></i></button>
             <span class="sep"></span>
+            <button id="partEdit" class="tool" title="パートの複製・一括編集">パート編集</button>
             <button id="mixer" class="tool" aria-pressed="false"><i data-icon="mix"></i>ミキサー</button>
           </div>
         </div>
+        <p id="saveWarning" role="alert" hidden></p>
         <div id="trackfilter" class="choices" role="group" aria-label="パートの表示"></div>
         <div id="scroller"><div id="arranger">
           <div id="labels"></div>
