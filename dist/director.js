@@ -334,6 +334,7 @@ export function direct(c){
     lastNote.set(code,e);
     out.push(e);
   }
-  return {events:out,sections,bars,tempos,modulations,stops,solos,duration:secondsAt({tempos},bars*4)};
+  const harmony=song.harmony.map(([root,type],i)=>[(root+(i>=finalBar?shift:0))%12,type]);
+  return {harmony,events:out,sections,bars,tempos,modulations,stops,solos,duration:secondsAt({tempos},bars*4)};
 }
 

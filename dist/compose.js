@@ -1,3 +1,6 @@
+import {plans} from './plans.js';
+import {arrangeScore} from './sections.js';
+import {applyChords,diatonic} from './chords.js';
 import {applyCopies} from './parts.js';
 import {direct} from './director.js';
 import {styles as stageStyles} from './styles.js';
@@ -20,15 +23,6 @@ const pick = (r, list) => list[Math.floor(r() * list.length)];
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const mod = (n, m) => ((n % m) + m) % m;
 const nearby = (note, center) => note + 12 * Math.round((center - note) / 12);
-const plans = {
-  8:  [['Verse', 4], ['Chorus', 4]],
-  16: [['Intro', 4], ['Verse', 4], ['Chorus', 4], ['Outro', 4]],
-  24: [['Intro', 4], ['Verse', 8], ['Chorus', 8], ['Outro', 4]],
-  32: [['Intro', 4], ['Verse', 8], ['Build', 4], ['Chorus', 8], ['Break', 4], ['Outro', 4]],
-  48: [['Intro', 4], ['Verse', 8], ['Build', 4], ['Chorus', 8], ['Break', 4], ['Verse', 8], ['Chorus', 8], ['Outro', 4]],
-  64: [['Intro', 4], ['Verse', 8], ['Build', 4], ['Chorus', 8], ['Break', 8], ['Verse', 8], ['Build', 4], ['Chorus', 16], ['Outro', 4]]
-};
-
 // Lift is measured in semitones, swing in fractions of a beat.
 const moods = {
   chill:    { lift: -1, energy: -.08, swing: .066, gate: .87 },
@@ -140,7 +134,7 @@ function voicing(chord, target, previous) {
 }
 
 export function compose(config) {
-  return applyCopies(config,generate(config));
+  return applyCopies(config,applyChords(config,arrangeScore(config,generate(config))));
 }
 function generate(config) {
   if(config.pro&&stageStyles[config.genre])return direct(config);
@@ -302,5 +296,5 @@ function generate(config) {
     }
   }
   events.sort((a, b) => a.beat - b.beat || a.track - b.track || a.note - b.note);
-  return { events, sections, bars, duration: bars * 240 / bpm };
+  return { harmony:diatonic(roots,pitch,lofi), events, sections, bars, duration: bars * 240 / bpm };
 }

@@ -1,3 +1,5 @@
+import {validOrder} from './sections.js';
+import {validChords} from './chords.js';
 import {drumPart,kickNames} from './kick.js';
 import {canUseInstrument,instruments} from './parts.js';
 import {validAutomation} from './automation.js';
@@ -31,6 +33,7 @@ export function validProject(p){
     !Number.isSafeInteger(c.seed)||(c.layers!==undefined&&!integer(c.layers,0,3)))return false;
   if(c.pro&&(!record(c.personality)||!Object.values(c.personality).every(n=>integer(n,1,10))||
     !record(c.moves)||!Object.values(c.moves).every(flag)))return false;
+  if(!validOrder(c)||!validChords(c))return false;
   const count=partCount(c),fx=p.fx;
   if(!integer(p.solo,-1,count-1)||!list(p.volumes,count,n=>integer(n,0,100))||
     !list(p.muted,p.volumes.length,flag)||!list(c.variations,p.volumes.length,Number.isSafeInteger))return false;
