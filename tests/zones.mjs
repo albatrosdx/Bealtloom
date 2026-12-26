@@ -27,3 +27,13 @@ test('inclusive zones, gaps, priority, PCM, velocity, gate and migration',async(
   assert.equal(result.project.samples[0].zones.length,1);
   assert.deepEqual(render(.9),render(.9,activeBank(result.project,result.bank)[0]));
 });
+test('a completely omitted bank falls back to synthesis, invalid ranges never migrate',async()=>{
+  const p=demo();p.samples={0:{zones}};
+  const r=await readProject(projectBlob(p));
+  assert.equal(r.missing.length,2);
+  assert.deepEqual(r.project.samples,{});
+  for(const patch of [{low:-1},{soft:0},{root:128},{loud:128},{unknown:true}]){
+    p.samples[0].zones=[{...a,...patch}];
+    assert.throws(()=>projectBlob(p));
+  }
+});
