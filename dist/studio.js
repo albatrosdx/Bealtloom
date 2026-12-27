@@ -89,7 +89,9 @@ function mixSettings(){
   const automation=timedAutomation(project.config,song);
   const {wide,lush}=wideParts(project.config,partCount(project.config));
   if(!project.fx&&!project.config.pro)return automation||wide.length||lush.length?{automation,wide,lush}:undefined;
-  return {...(project.fx??defaultFx()),automation,wide,lush,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
+  const contrast=styles[project.config.genre]?.contrast;
+  const rides=contrast&&song.sections.map(s=>[secondsAt(song,s.start*4),contrast[s.name]??0]);
+  return {...(project.fx??defaultFx()),rides,automation,wide,lush,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
 }
 const activeSamples=()=>activeBank(project,sampleCache);
 function fresh(){
