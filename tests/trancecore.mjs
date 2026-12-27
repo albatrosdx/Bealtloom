@@ -24,8 +24,9 @@ test('the refrain keeps four steady kicks, one tempo and a layered two-octave ch
         assert.deepEqual(kicks,[0,1,2,3]);
         const wall=rows.filter(e=>e.track===1);
         assert.equal(wall.filter(e=>e.beat%4===0).length,6);
+        // Pulses leave short gaps so each chord attack stays audible.
         const held=wall.reduce((sum,e)=>sum+e.length,0)/6;
-        assert.ok(held>3.5,`${bars}/${seed}/${bar}: ${held}`);
+        assert.ok(held>3.1&&held<3.6,`${bars}/${seed}/${bar}: ${held}`);
         for(const k of [6,12,22])assert.ok(rows.some(e=>e.track===k),`${bars}/${seed}/${bar}: ${k}`);
       }
     }
@@ -33,11 +34,20 @@ test('the refrain keeps four steady kicks, one tempo and a layered two-octave ch
 });
 test('patches follow new slots without replacing an edited part',()=>{
   const p=make(16,5,0);
-  assert.deepEqual(Object.keys(p.config.instruments),['0','1','4']);
+  assert.deepEqual(Object.keys(p.config.instruments),['0','1','2','4']);
   p.config.instruments[1]='piano';
   const full=withLayers(p,3);
   assert.equal(full.config.instruments[1],'piano');
   assert.equal(full.config.instruments[12],'hypersaw');
-  assert.equal(full.config.kickTones[3],'trance');
+  assert.equal(full.config.kickTones[3],'core');
   assert.ok(validProject(p)&&validProject(full));
+});
+test('the opening swells on piano and chords before the kick, bass and lead arrive',()=>{
+  for(const bars of arcadeLengths.filter(n=>n>8)){
+    const s=compose(make(bars,712407).config),half=s.sections[0].bars*2;
+    const early=s.events.filter(e=>e.beat<half),late=s.events.filter(e=>e.beat>=half&&e.beat<half*2);
+    assert.deepEqual([...new Set(early.map(e=>e.track))].sort((a,b)=>a-b),[1,10,17,22]);
+    for(const k of [0,2,3,6,12])assert.ok(late.some(e=>e.track===k),`${bars}: ${k}`);
+    assert.ok(!late.some(e=>e.track===5));
+  }
 });

@@ -1,5 +1,5 @@
 import {ensembleNote} from './ensemble.js';
-import {hypersaw} from './hypersaw.js';
+import {hypersaw,hyperbass} from './hypersaw.js';
 import {violin} from './strings.js';
 import {unison,windAndBow,source} from './voices.js';
 
@@ -45,7 +45,8 @@ export function renderTone(config,notes,track,rate,frames,tone){
       unison(target,rate,{...e,track:12},at,gate,noise);
     }else if(tone==='hypersaw'){
       hypersaw(target,rate,e,at,gate,noise);
-    }else ensembleNote(target,rate,e,at,gate,tone,noise);
+    }else if(tone==='hyperbass')hyperbass(target,rate,e,at,gate);
+    else ensembleNote(target,rate,e,at,gate,tone,noise);
   }
   return out;
 }

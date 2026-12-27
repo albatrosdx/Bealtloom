@@ -81,6 +81,7 @@ export const instruments={
   strings:{label:'ストリングス',program:48},
   epiano:{label:'エレキピアノ',program:4},
   sub:{label:'サブベース',program:38,group:'シンセベース'},
+  hyperbass:{label:'トランスベース',program:38,group:'シンセベース'},
   wobble:{label:'ウォブルベース',program:39,group:'シンセベース'},
   acoustic:{label:'アコースティック',program:25,group:'ギター'},
   clean:{label:'クリーンエレキ',program:27,group:'ギター'},

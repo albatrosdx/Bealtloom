@@ -27,14 +27,16 @@ function saw(rate,hz){
 export function hypersaw(out,rate,e,at,gate,noise){
   const hz=440*2**((e.note-69)/12),step=N*hz/rate,v=e.velocity;
   const wave=saw(rate,hz*1.015),upper=saw(rate,hz*2.02);
-  const release=rate*.17,end=Math.min(out.length,Math.ceil(gate+release));
-  const attack=1/Math.max(1,Math.min(rate*.004,(gate-at)*.5));
+  // Held pads ring on. Rhythmic notes close quickly so every attack reads.
+  const held=e.track===22||gate-at>rate*.55;
+  const release=rate*(held?.17:.045),end=Math.min(out.length,Math.ceil(gate+release));
+  const attack=1/Math.max(1,Math.min(rate*.0012,(gate-at)*.5));
   const phase=Float64Array.from(spread,()=>N*(1+noise())/2);
   const steps=spread.map(d=>step*(1+d));
   let high=N*(1+noise())/2,higher=N*(1+noise())/2,sub=0;
   // Eight seconds per sweep, locked to song time so chord tones move together.
-  const sweep=N/(8*rate),snapFall=fall(rate,.14);
-  const dc=pole(rate,Math.min(240,hz*.7));
+  const sweep=N/(8*rate),snapFall=fall(rate,held?.14:.05),punch=held?.16:.95;
+  const dc=pole(rate,Math.min(330,hz*.8));
   let snap=1,a=0,b=0,bias=0,cutoff=0;
   for(let i=at;i<end;i++){
     if((i-at&31)===0){
@@ -49,8 +51,26 @@ export function hypersaw(out,rate,e,at,gate,noise){
     a+=cutoff*(x-a);b+=cutoff*(a-b);
     bias+=dc*(b-bias);
     const tail=i<gate?1:1-(i-gate)/release;
-    out[i]+=.235*v*Math.min(1,(i-at)*attack)*tail*tail*(b-bias)*(1+.16*snap);
+    out[i]+=.235*v*Math.min(1,(i-at)*attack)*tail*tail*(b-bias)*(1+punch*snap)*(held?1:.86);
     snap*=snapFall;
+  }
+}
+
+// Offbeat trance bass: a clean sub and second harmonic under a short, biting
+// filter pluck. The fundamental never detunes, so it stays solid in mono.
+export function hyperbass(out,rate,e,at,gate){
+  const hz=440*2**((e.note-69)/12),step=N*hz/rate,v=e.velocity,wave=saw(rate,hz*1.01);
+  const release=rate*.018,end=Math.min(out.length,Math.ceil(gate+release));
+  const attack=1/Math.max(1,Math.min(rate*.0015,(gate-at)*.5)),snapFall=fall(rate,.055);
+  let p=0,snap=1,a=0,b=0,cutoff=0;
+  for(let i=at;i<end;i++){
+    if((i-at&15)===0)cutoff=pole(rate,260+hz*2+4200*v*snap);
+    const x=wave[p&M]+.7*wave[p*1.006&M]+.7*wave[p*.994&M];
+    a+=cutoff*(x-a);b+=cutoff*(a-b);
+    const tail=i<gate?1:1-(i-gate)/release;
+    const body=.44*sine[p&M]+.62*sine[2*p&M]+.42*b;
+    out[i]+=.33*v*Math.min(1,(i-at)*attack)*tail*tail*Math.tanh(1.25*body)*(1+.25*snap);
+    p+=step;snap*=snapFall;
   }
 }
 

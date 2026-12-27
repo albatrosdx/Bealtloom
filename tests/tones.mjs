@@ -6,7 +6,7 @@ const rate=24000,config={bpm:120,seed:42};
 const note={track:0,note:69,velocity:.85,beat:.1,length:1};
 const render=(tone,e=note)=>renderTone(config,[e],0,rate,rate,tone);
 const energy=a=>a.reduce((sum,x)=>sum+x*x,0)/a.length;
-for(const tone of ['supersaw','hypersaw','strings','epiano']){
+for(const tone of ['supersaw','hypersaw','hyperbass','strings','epiano']){
   test(tone+' renders repeatable attacks and finite releases respecting hard rests',()=>{
     const a=render(tone);
     assert.deepEqual(a,render(tone));

@@ -79,7 +79,7 @@ let group=0, chartSet=[], batch=[], batchIndex=-1;
 const sampleCache=new Map();
 const groupNames=['すべて','主旋律','管弦楽','電子音','リズム'];
 const groups=[[0,5,10,9,6,11,12,18,1,7,14,13,16,15,4,21,22,19,23,2,3,8,17,20],[0,5,10,9,6,18],[1,7,14,13,11,16,15],[4,12,21,22,19,23],[2,3,8,17,20]];
-const defaultFx=()=>({width:110,reverb:19,delay:12,sidechain:32,master:true,compress:true,eq:tracks.map(()=>[0,0,0])});
+const defaultFx=()=>({width:110,reverb:19,delay:12,sidechain:32,...styles[project.config.genre]?.fx,master:true,compress:true,eq:tracks.map(()=>[0,0,0])});
 const toneGroup=id=>instruments[id]?.group??'基本の楽器';
 const toneOptions=['default',...Object.keys(instruments)].map(id=>({
   id,label:instruments[id]?.label??'既定の音色',hear:'hear'+id[0].toUpperCase()+id.slice(1)
