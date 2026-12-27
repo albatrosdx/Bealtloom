@@ -5,8 +5,8 @@ const N=4096,M=N-1,TAU=2*Math.PI;
 const sine=Float32Array.from({length:N},(_,i)=>Math.sin(TAU*i/N));
 const pole=(rate,hz)=>1-Math.exp(-TAU*Math.min(hz,rate*.42)/rate);
 const fall=(rate,seconds)=>Math.exp(-1/(rate*seconds));
-const spread=[-.0118,-.0079,-.0049,-.0022,0,.0024,.0052,.0083,.0121];
-const weight=[.52,.68,.82,.94,1,.94,.82,.68,.52];
+const spread=[-.0136,-.0091,-.0056,-.0025,0,.0028,.006,.0096,.014];
+const weight=[.7,.82,.92,.98,1,.98,.92,.82,.7];
 const norm=1/Math.sqrt(weight.reduce((sum,w)=>sum+w*w,0));
 const tables=new Map();
 
@@ -16,7 +16,7 @@ function saw(rate,hz){
   if(!tables.has(count)){
     const wave=new Float32Array(N);
     for(let k=1;k<=count;k++){
-      const gain=.56/k**.72*(1-(k/(count+1))**4);
+      const gain=.58/k**.8*(1-(k/(count+1))**4);
       for(let i=0;i<N;i++)wave[i]+=gain*sine[k*i&M];
     }
     tables.set(count,wave);
@@ -26,7 +26,7 @@ function saw(rate,hz){
 
 export function hypersaw(out,rate,e,at,gate,noise){
   const hz=440*2**((e.note-69)/12),step=N*hz/rate,v=e.velocity;
-  const wave=saw(rate,hz*1.013),upper=saw(rate,hz*2.02);
+  const wave=saw(rate,hz*1.015),upper=saw(rate,hz*2.02);
   const release=rate*.17,end=Math.min(out.length,Math.ceil(gate+release));
   const attack=1/Math.max(1,Math.min(rate*.004,(gate-at)*.5));
   const phase=Float64Array.from(spread,()=>N*(1+noise())/2);
@@ -34,7 +34,7 @@ export function hypersaw(out,rate,e,at,gate,noise){
   let high=N*(1+noise())/2,higher=N*(1+noise())/2,sub=0;
   // Eight seconds per sweep, locked to song time so chord tones move together.
   const sweep=N/(8*rate),snapFall=fall(rate,.14);
-  const dc=pole(rate,Math.min(320,hz*.8));
+  const dc=pole(rate,Math.min(240,hz*.7));
   let snap=1,a=0,b=0,bias=0,cutoff=0;
   for(let i=at;i<end;i++){
     if((i-at&31)===0){
@@ -43,7 +43,7 @@ export function hypersaw(out,rate,e,at,gate,noise){
     }
     let x=0;
     for(let j=0;j<9;j++){x+=weight[j]*wave[phase[j]&M];phase[j]+=steps[j]}
-    x=x*norm+.24*(upper[high&M]+upper[higher&M])+.12*sine[sub&M];
+    x=x*norm+.3*(upper[high&M]+upper[higher&M])+.12*sine[sub&M];
     high+=step*2.0094;higher+=step*1.9911;sub+=step*.5;
     // Two poles remove the static fizz without dulling the attack.
     a+=cutoff*(x-a);b+=cutoff*(a-b);

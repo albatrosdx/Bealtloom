@@ -19,7 +19,7 @@ export const styles={
   kawaii:row('Kawaii Future Bass','happy',158,0,false,'bright',7,[7,5,9,6,6,5,2,2],'きらめく高音とキュートな電子音'),
   trancecore:{...row('Trancecore','happy',175,9,true,'wistful',8,[9,9,9,7,7,7,6,5],'重なるスーパーソウと和楽器の高揚感'),
     // Starting patches by part, and moves left off for a steady dance tempo.
-    patches:{0:'hypersaw',1:'hypersaw',4:'koto',5:'shakuhachi',12:'hypersaw'},kick:'trance',steady:['tempo','tuplets']}
+    patches:{0:'hypersaw',1:'hypersaw',4:'koto',5:'shakuhachi',6:'hypersaw',12:'hypersaw',22:'hypersaw'},kick:'trance',steady:['tempo','tuplets']}
 };
 export const themes={
   boss:['ラスボス曲','gothic',[10,10,9,10,10,10,8,10]],

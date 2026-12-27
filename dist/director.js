@@ -74,7 +74,7 @@ function chooseParts(b){
   const ornament=solo?feature:dialog?reply:undefined;
   const core=solo?[feature,1,2,3]:quiet?[0,1,feature]:open?[0,1,2,3]:[0,1,2,3,4];
   if(ornament!==undefined)core.push(ornament);
-  if(b.genre==='trancecore'&&(drop||build))core.push(12);
+  if(b.genre==='trancecore'&&(drop||build))core.push(12,6,22);
   let target=quiet?3+Number(i>0)+Number(i>=section.bars/2):solo?4:
     last?9:climax?Math.round(16+p.density*5+p.boss*3):
     drop?Math.round(10+p.density*6+p.scale*2+2*Number(finale)+2*Number(fill)):
@@ -179,15 +179,25 @@ function writeWall(b,melody,r,play){
   const times=build?(phase<.5?[0]:phase<1?[0,8]:[0,4,8,10]):walls[mod(i+take(1,2)*2,4)];
   times.forEach((s,j)=>{
     const len=((times[j+1]??gate)-s)*.96;
-    // Root position stays recognizable; the tenth opens the top of the chord.
-    const bottom=voice(degree(root),57);
-    for(const [d,v] of [[0,.5],[4,.46],[7,.46],[9,.42]])
+    // Two octaves in open position: weight below, then a bright upper triad.
+    const bottom=voice(degree(root),55);
+    for(const [d,v] of [[0,.5],[4,.46],[7,.48],[9,.46],[11,.44],[14,.42]])
       play(1,s,len,bottom+degree(root+d)-degree(root),v+r()*.03);
   });
   if(build)for(const d of [0,2,4])play(12,0,gate*.97,voice(degree(root+d),67),.44);
   else for(const {s,len,note,under} of melody){
     play(12,s,len,note-12,.62);
-    if(len>=1.5&&under!==undefined)play(12,s,len,under,.44);
+    play(12,s,len,note+12,.4);
+    if(len>=1.5&&under!==undefined)play(12,s,len,under,.5);
+  }
+  // A held bed fills the gaps between pulses while sixteenth gates add motion.
+  for(const d of [0,2,4])play(22,0,gate*.98,voice(degree(root+d),64),.46);
+  if(!build||phase>.5){
+    const order=[[0,2,4,7],[7,4,2,4],[0,4,7,4],[4,7,9,7]][take(6,4)];
+    for(let s=0;s<gate;s++){
+      if(s%4===0)continue;
+      play(6,s,.72,voice(degree(root),69)+degree(root+order[s%4])-degree(root),s%4===2?.6:.5);
+    }
   }
 }
 
@@ -266,14 +276,14 @@ export function direct(c){
       const emphasis=k=>{
         if(solo&&k===feature||dialog&&k===reply)return 1.1;
         if(k===0)return .86+p.hook*.26;
-        if(k===2)return .69+p.bass*.51;
-        if(k===3)return .91+p.speed*.08;
+        if(k===2)return (.69+p.bass*.51)*(wall?1.15:1);
+        if(k===3)return (.91+p.speed*.08)*(wall?1.15:1);
         if(k===17||k===20)return trim*(.55+p.bass*.36+p.boss*.26);
         const foreground=profile[1].slice(0,3).includes(k)?1.05:.77;
         const timbre=acoustic.has(k)?p.acoustic:1-p.acoustic;
         // Leave the refrain to the saw stack, with the soloists just behind it.
-        if(wall&&(k===12||k===1))return k===1?1.35:1.25;
-        const room=wall&&!profile[1].slice(0,4).includes(k) ? .55:1;
+        if(wall&&[1,6,12,22].includes(k))return {1:1.7,6:1.5,12:1.7,22:1.65}[k];
+        const room=wall&&!profile[1].slice(0,4).includes(k) ? .5:wall?.75:1;
         return room*trim*foreground*(.57+timbre*.56)*(grand.has(k) ? .7+.44*p.scale:1)*(heavy.has(k) ? .82+.36*p.boss:1);
       };
       const levels=series(number,k=>emphasis(k)*(.96+instruments[k]()*0.08));
@@ -323,7 +333,7 @@ export function direct(c){
       }
       for(const e of rows){
         const k=e.track;
-        if(!k||!voices.has(k)||wall&&k===1||dialog&&k===reply||customKit&&(k===2||k===3)||tuplet&&k===4&&e.s>=8)continue;
+        if(!k||!voices.has(k)||wall&&(k===1||k===6)||dialog&&k===reply||customKit&&(k===2||k===3)||tuplet&&k===4&&e.s>=8)continue;
         if(k===4&&p.speed<.44&&Math.round(e.s)%2===1)continue;
         if(k===4&&tuplet&&e.s+e.length*4>8)continue;
         if(k===4&&climax&&!tuplet)continue;
@@ -351,7 +361,7 @@ export function direct(c){
         grid(run).forEach((s,j)=>play(4,s,12/run,chord([0,2,4,7][mod(j+take(4,4),4)],j%4<2?67:76),.53+.05*instruments[4]()));
       }
       for(const k of parts){
-        if(k<9||dialog&&k===reply||wall&&k===12)continue;
+        if(k<9||dialog&&k===reply||wall&&(k===12||k===22))continue;
         writeColors(b,k,instruments[k],play);
       }
     }

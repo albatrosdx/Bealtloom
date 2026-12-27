@@ -10,7 +10,7 @@ const make=(bars,seed,layers=3)=>{
   p.config.seed=seed;
   return p;
 };
-test('the refrain keeps four steady kicks, one tempo and a wide four-note chord wall',()=>{
+test('the refrain keeps four steady kicks, one tempo and a layered two-octave chord wall',()=>{
   for(const bars of arcadeLengths)for(const seed of [3,712407,99991]){
     const p=make(bars,seed),s=compose(p.config);
     assert.ok(validProject(p));
@@ -23,10 +23,10 @@ test('the refrain keeps four steady kicks, one tempo and a wide four-note chord 
         if(s.solos.some(x=>x.beat===bar*4)||s.stops.some(x=>Math.floor(x.beat/4)===bar))continue;
         assert.deepEqual(kicks,[0,1,2,3]);
         const wall=rows.filter(e=>e.track===1);
-        assert.equal(wall.filter(e=>e.beat%4===0).length,4);
-        const held=wall.reduce((sum,e)=>sum+e.length,0)/4;
+        assert.equal(wall.filter(e=>e.beat%4===0).length,6);
+        const held=wall.reduce((sum,e)=>sum+e.length,0)/6;
         assert.ok(held>3.5,`${bars}/${seed}/${bar}: ${held}`);
-        assert.ok(rows.some(e=>e.track===12));
+        for(const k of [6,12,22])assert.ok(rows.some(e=>e.track===k),`${bars}/${seed}/${bar}: ${k}`);
       }
     }
   }
