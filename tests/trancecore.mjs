@@ -1,0 +1,43 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createProject,withLayers,arcadeLengths} from '../dist/project.js';
+import {settings} from '../dist/styles.js';
+import {compose} from '../dist/compose.js';
+import {validProject} from '../dist/history.js';
+
+const make=(bars,seed,layers=3)=>{
+  const p=createProject({...settings('trancecore'),bars,layers});
+  p.config.seed=seed;
+  return p;
+};
+test('the refrain keeps four steady kicks, one tempo and a wide four-note chord wall',()=>{
+  for(const bars of arcadeLengths)for(const seed of [3,712407,99991]){
+    const p=make(bars,seed),s=compose(p.config);
+    assert.ok(validProject(p));
+    assert.equal(s.tempos.length,1);
+    for(const {start,bars:count} of s.sections.filter(x=>x.name==='Drop'||x.name==='Final')){
+      for(let bar=start;bar<start+count&&bar<bars-1;bar++){
+        const rows=s.events.filter(e=>Math.floor(e.beat/4)===bar);
+        const kicks=rows.filter(e=>e.track===3&&e.note===36).map(e=>e.beat%4);
+        // Eight-bar songs open the refrain with a stop or a solo.
+        if(s.solos.some(x=>x.beat===bar*4)||s.stops.some(x=>Math.floor(x.beat/4)===bar))continue;
+        assert.deepEqual(kicks,[0,1,2,3]);
+        const wall=rows.filter(e=>e.track===1);
+        assert.equal(wall.filter(e=>e.beat%4===0).length,4);
+        const held=wall.reduce((sum,e)=>sum+e.length,0)/4;
+        assert.ok(held>3.5,`${bars}/${seed}/${bar}: ${held}`);
+        assert.ok(rows.some(e=>e.track===12));
+      }
+    }
+  }
+});
+test('patches follow new slots without replacing an edited part',()=>{
+  const p=make(16,5,0);
+  assert.deepEqual(Object.keys(p.config.instruments),['0','1','4']);
+  p.config.instruments[1]='piano';
+  const full=withLayers(p,3);
+  assert.equal(full.config.instruments[1],'piano');
+  assert.equal(full.config.instruments[12],'hypersaw');
+  assert.equal(full.config.kickTones[3],'trance');
+  assert.ok(validProject(p)&&validProject(full));
+});

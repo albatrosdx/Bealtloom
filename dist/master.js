@@ -1,4 +1,5 @@
 import {chorus} from './chorus.js';
+import {dimension} from './hypersaw.js';
 import {envelope} from './envelope.js';
 // Shared by the audio thread, browser compatibility path and offline WAV writer.
 // Process at the synthesis rate, then convert the stereo result to the device rate.
@@ -116,7 +117,8 @@ export class Mixer{
     while(this.kicks[this.kick]<this.pos)this.kick++;
     this.channels.forEach((ch,i)=>{
       const [l,r]=stereo(i,this.width),eq=fx.eq?.[i]??[];
-      ch.chorus=fx.wide?.includes(i)?ch.chorus??chorus(this.rate):null;
+      const widen=fx.lush?.includes(i)?dimension:fx.wide?.includes(i)?chorus:null;
+      if(ch.widen!==widen){ch.widen=widen;ch.chorus=widen?.(this.rate)??null}
       ch.volume=envelope(fx.automation?.[i],this.rate);
       ch.targetL=l*(levels[i]??0); ch.targetR=r*(levels[i]??0);
       if(initial){ch.l=ch.targetL;ch.r=ch.targetR}

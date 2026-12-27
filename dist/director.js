@@ -19,7 +19,8 @@ const profiles={
   dnb: [[5,6],[8,6,5,10,13,12,22,19],[0,10],[4,12],[0,3,6,10,13]],
   neuro: [[6,19],[19,6,9,23,8,16,21,14],[0,10,15],[4,12],[0,1,3,6,9,10,13]],
   breakcore: [[10,19],[19,8,10,9,6,15,23,5],[0,3,6,7,10,13],[4,9,12,14],[0,3,7,10,12,15]],
-  kawaii: [[15,21],[15,21,10,12,22,8,13,5],[0,5,7,11,14],[8,14],[0,3,6,9,11,14]]
+  kawaii: [[15,21],[15,21,10,12,22,8,13,5],[0,5,7,11,14],[8,14],[0,3,6,9,11,14]],
+  trancecore: [[10,18],[12,10,18,5,22,17,11,7],[0,4,8,12],[4,12],[2,6,10,14]]
 };
 const stepsByLength={
   // Half-time entrance, recovery and final acceleration, in bars.
@@ -73,6 +74,7 @@ function chooseParts(b){
   const ornament=solo?feature:dialog?reply:undefined;
   const core=solo?[feature,1,2,3]:quiet?[0,1,feature]:open?[0,1,2,3]:[0,1,2,3,4];
   if(ornament!==undefined)core.push(ornament);
+  if(b.genre==='trancecore'&&(drop||build))core.push(12);
   let target=quiet?3+Number(i>0)+Number(i>=section.bars/2):solo?4:
     last?9:climax?Math.round(16+p.density*5+p.boss*3):
     drop?Math.round(10+p.density*6+p.scale*2+2*Number(finale)+2*Number(fill)):
@@ -106,10 +108,11 @@ function writeKit(b,r,play){
   if(genre==='speedcore'&&(i%4===2||climax))kick.push(6,14);
   if(genre==='neuro'&&i%4===2)kick=[0,7,10];
   if(chops&&i%2)kick=[0,2,5,9,10,13,15];
-  if(i%2&&r()<.55&&genre!=='speedcore')kick.push(r()<.5?7:15);
-  if(fill&&p.speed>.48&&genre!=='dnb')kick.push(14);
+  const steady=genre==='trancecore';
+  if(i%2&&r()<.55&&genre!=='speedcore'&&!steady)kick.push(r()<.5?7:15);
+  if(fill&&p.speed>.48&&genre!=='dnb'&&!steady)kick.push(14);
   for(const s of clean(kick))play(3,s,1.2,36,(s%4 ? .81:.95)+r()*.04);
-  const clap=half||genre==='happy';
+  const clap=half||genre==='happy'||steady;
   for(const s of back)play(3,s,1.3,clap?39:38,.83+r()*.08);
   if(chops||genre==='dnb'||genre==='neuro'||genre==='artcore'){
     for(const s of chops?[1,3,5,7,9,11,13,15]:[7,9,13]){
@@ -165,6 +168,27 @@ function writeDialog(b,r,play){
     const n=reply===17?[36,48,43,36][j]:voice(degree(root+answer[j]),reply===9?64:72);
     play(reply,s,[2.6,.85,1.65,1.8][j],n,.75+r()*.1);
   });
+}
+
+// A trance refrain rests on long, wide chords. Alternate a full-bar swell
+// with a tied, syncopated pulse; the stack above it follows the melody.
+const walls=[[0,6,12],[0,3,6,10,12],[0,6,12],[0,3,6,8,11,14]];
+function writeWall(b,melody,r,play){
+  const {i,phase,build,degree,root,take}=b;
+  const gate=b.stop?12:16;
+  const times=build?(phase<.5?[0]:phase<1?[0,8]:[0,4,8,10]):walls[mod(i+take(1,2)*2,4)];
+  times.forEach((s,j)=>{
+    const len=((times[j+1]??gate)-s)*.96;
+    // Root position stays recognizable; the tenth opens the top of the chord.
+    const bottom=voice(degree(root),57);
+    for(const [d,v] of [[0,.5],[4,.46],[7,.46],[9,.42]])
+      play(1,s,len,bottom+degree(root+d)-degree(root),v+r()*.03);
+  });
+  if(build)for(const d of [0,2,4])play(12,0,gate*.97,voice(degree(root+d),67),.44);
+  else for(const {s,len,note,under} of melody){
+    play(12,s,len,note-12,.62);
+    if(len>=1.5&&under!==undefined)play(12,s,len,under,.44);
+  }
 }
 
 // Theme quoting uses relative scale degrees, so a quotation also follows
@@ -236,6 +260,7 @@ export function direct(c){
       if(solo)solos.push({beat,beats:4,track:feature});
       const level=quiet ? .68:solo ? .79:build ? .7+.28*phase:open ? .88:drop?1:.87;
       const voices=new Set(parts);
+      const wall=genre==='trancecore'&&!solo&&!last&&(drop||build);
       const tune=bar>=finalBar?shift:0;
       const trim=1/Math.sqrt(1+Math.max(0,parts.length-9)*.09);
       const emphasis=k=>{
@@ -246,7 +271,10 @@ export function direct(c){
         if(k===17||k===20)return trim*(.55+p.bass*.36+p.boss*.26);
         const foreground=profile[1].slice(0,3).includes(k)?1.05:.77;
         const timbre=acoustic.has(k)?p.acoustic:1-p.acoustic;
-        return trim*foreground*(.57+timbre*.56)*(grand.has(k) ? .7+.44*p.scale:1)*(heavy.has(k) ? .82+.36*p.boss:1);
+        // Leave the refrain to the saw stack, with the soloists just behind it.
+        if(wall&&(k===12||k===1))return k===1?1.35:1.25;
+        const room=wall&&!profile[1].slice(0,4).includes(k) ? .55:1;
+        return room*trim*foreground*(.57+timbre*.56)*(grand.has(k) ? .7+.44*p.scale:1)*(heavy.has(k) ? .82+.36*p.boss:1);
       };
       const levels=series(number,k=>emphasis(k)*(.96+instruments[k]()*0.08));
       function play(track,s,len,note,v,extra={}){
@@ -277,6 +305,7 @@ export function direct(c){
       if(p.hook>.8&&!open&&!build&&!recall&&i%2&&phrase.length>6){
         lead=phrase.filter((e,j)=>j%3!==2||e.s%4===0);
       }
+      const melody=[];
       for(const [j,e] of lead.entries()){
         if(dialog&&e.s>=8)continue;
         const s=moves.tuplets?e.s:Math.round(e.s);
@@ -289,10 +318,12 @@ export function direct(c){
         if(dialog)gate=Math.min(8-s,gate);
         const len=Math.min(e.length*4+(p.hook>.75 ? .26:0),gate*.97);
         play(0,s,len,n,e.velocity*(j===0?1.03:.98));
+        // A diatonic third below the melody, inside the current key.
+        if(wall)melody.push({s,len,note:n,under:degree(find(n)-2)+n-degree(find(n))});
       }
       for(const e of rows){
         const k=e.track;
-        if(!k||!voices.has(k)||dialog&&k===reply||customKit&&(k===2||k===3)||tuplet&&k===4&&e.s>=8)continue;
+        if(!k||!voices.has(k)||wall&&k===1||dialog&&k===reply||customKit&&(k===2||k===3)||tuplet&&k===4&&e.s>=8)continue;
         if(k===4&&p.speed<.44&&Math.round(e.s)%2===1)continue;
         if(k===4&&tuplet&&e.s+e.length*4>8)continue;
         if(k===4&&climax&&!tuplet)continue;
@@ -307,6 +338,7 @@ export function direct(c){
         play(2,12,3.5,chord(0,39),.77);
         for(const s of [12,13,14,15])play(3,s,.66,38,.57+(s-12)*.1);
       }
+      if(wall)writeWall(b,melody,instruments[1],play);
       if(dialog)writeDialog(b,instruments[reply],play);
       if(tuplet){
         const count=tuplets[((tupletIndex++)+bend)%3],span=8/count;
@@ -319,7 +351,7 @@ export function direct(c){
         grid(run).forEach((s,j)=>play(4,s,12/run,chord([0,2,4,7][mod(j+take(4,4),4)],j%4<2?67:76),.53+.05*instruments[4]()));
       }
       for(const k of parts){
-        if(k<9||dialog&&k===reply)continue;
+        if(k<9||dialog&&k===reply||wall&&k===12)continue;
         writeColors(b,k,instruments[k],play);
       }
     }

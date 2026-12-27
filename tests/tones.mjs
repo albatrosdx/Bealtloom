@@ -6,7 +6,7 @@ const rate=24000,config={bpm:120,seed:42};
 const note={track:0,note:69,velocity:.85,beat:.1,length:1};
 const render=(tone,e=note)=>renderTone(config,[e],0,rate,rate,tone);
 const energy=a=>a.reduce((sum,x)=>sum+x*x,0)/a.length;
-for(const tone of ['supersaw','strings','epiano']){
+for(const tone of ['supersaw','hypersaw','strings','epiano']){
   test(tone+' renders repeatable attacks and finite releases respecting hard rests',()=>{
     const a=render(tone);
     assert.deepEqual(a,render(tone));
@@ -30,7 +30,7 @@ test('hard tine strokes brighten relative to the fundamental',()=>{
 import {demo,levelsFor} from '../dist/project.js';
 import {compose} from '../dist/compose.js';
 import {renderTrack} from '../dist/synth.js';
-import {duplicatePart,setInstrument} from '../dist/parts.js';
+import {duplicatePart,setInstrument,wideParts} from '../dist/parts.js';
 import {createHistory} from '../dist/history.js';
 import {projectBlob,readProject} from '../dist/project-file.js';
 import {encodeMidi} from '../dist/midi.js';
@@ -39,7 +39,7 @@ import {regenerateBars} from '../dist/bar-regen.js';
 import {CompactStem,Mixer} from '../dist/master.js';
 import {makeWav} from '../dist/audio.js';
 
-for(const [id,program] of Object.entries({supersaw:81,strings:48,epiano:4})){
+for(const [id,program] of Object.entries({supersaw:81,hypersaw:81,strings:48,epiano:4})){
   test(id+' survives edits, take duplication, history and file export and resets exactly',async()=>{
     const p=demo(),c=p.config,s=compose(c);
     const pcm=()=>renderTrack(c,s.events,0,rate,rate*3);
@@ -58,7 +58,7 @@ for(const [id,program] of Object.entries({supersaw:81,strings:48,epiano:4})){
     assert.deepEqual(project.config.instruments,{0:id,3:id});
     const midi=Buffer.from(encodeMidi(c,s,levelsFor(p),p.title));
     assert.ok(midi.includes(Buffer.from([0xc0,program])));
-    const wav=await makeWav([new CompactStem(samples,rate)],[1],undefined,{wide:id==='supersaw'?[0]:[]});
+    const wav=await makeWav([new CompactStem(samples,rate)],[1],undefined,wideParts(c,5));
     assert.ok(new Int16Array(await wav.arrayBuffer(),44).some(x=>Math.abs(x)>1000));
     setInstrument(c,0,null);
     assert.deepEqual(original,pcm());
@@ -66,11 +66,11 @@ for(const [id,program] of Object.entries({supersaw:81,strings:48,epiano:4})){
   });
 }
 
-test('supersaw stereo movement leaves the mono sum intact',()=>{
-  const stem=new CompactStem(render('supersaw'),rate);
+for(const [id,key] of [['supersaw','wide'],['hypersaw','lush']])test(id+' stereo movement leaves the mono sum intact',()=>{
+  const stem=new CompactStem(render(id),rate);
   function mix(wide){
     const l=new Float32Array(rate),r=l.slice();
-    new Mixer([stem],[1],{wide}).read(l,r,rate);
+    new Mixer([stem],[1],{[key]:wide}).read(l,r,rate);
     return {mid:l.map((x,i)=>x+r[i]),side:l.map((x,i)=>x-r[i])};
   }
   const dry=mix([]),wet=mix([0]);

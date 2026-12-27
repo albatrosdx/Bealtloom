@@ -63,7 +63,7 @@ function verifyNotes(chart,clock,onsets){
   }
 }
 
-test('all 13 genres generate four increasingly dense, playable v2 charts in seconds',()=>{
+test('every genre generates four increasingly dense, playable v2 charts in seconds',()=>{
   assert.deepEqual(difficulties,['EASY','NORMAL','HARD','EXPERT']);
   const failures=[];
   for(const genre of names)for(const bars of [8,32,80]){

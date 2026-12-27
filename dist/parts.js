@@ -77,6 +77,7 @@ export function setPiano(config,i,on){
 export const instruments={
   piano:{label:'グランドピアノ',program:0},
   supersaw:{label:'スーパーソウ',program:81},
+  hypersaw:{label:'トランスソウ',program:81},
   strings:{label:'ストリングス',program:48},
   epiano:{label:'エレキピアノ',program:4},
   sub:{label:'サブベース',program:38,group:'シンセベース'},
@@ -91,6 +92,12 @@ export const instruments={
   shakuhachi:{label:'尺八',program:77,group:'和楽器'},
   taiko:{label:'和太鼓',program:116,group:'和楽器'}
 };
+
+// Stereo voices keep a mono stem and widen in the mixer.
+export function wideParts({instruments:tones={}},count){
+  const slots=id=>Object.keys(tones).map(Number).filter(i=>i<count&&tones[i]===id);
+  return {wide:slots('supersaw'),lush:slots('hypersaw')};
+}
 
 export function setInstrument(config,i,id){
   if(id){
