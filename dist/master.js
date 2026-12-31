@@ -1,4 +1,5 @@
 import {chorus} from './chorus.js';
+import {dimension} from './hypersaw.js';
 import {envelope} from './envelope.js';
 // Shared by the audio thread, browser compatibility path and offline WAV writer.
 // Process at the synthesis rate, then convert the stereo result to the device rate.
@@ -111,12 +112,18 @@ export class Mixer{
     this.release=ease(this.rate,Math.min(.12,beat*.24));
     this.kicks=(fx.kicks??[]).map(s=>Math.round(s*this.rate)).sort((a,b)=>a-b);
     this.stops=(fx.stops??[]).map(([a,b])=>[Math.round(a*this.rate),Math.round(b*this.rate)]);
+    // Section levels ride after the leveller, which would otherwise even them out.
+    this.rides=(fx.rides??[]).map(([s,level])=>[Math.round(s*this.rate),db(level)]);
+    this.ride=0;
+    while(this.rides[this.ride+1]?.[0]<=this.pos)this.ride++;
+    if(initial)this.rideGain=this.rides[this.ride]?.[1]??1;
     this.stop=0;
     this.kick=0;
     while(this.kicks[this.kick]<this.pos)this.kick++;
     this.channels.forEach((ch,i)=>{
       const [l,r]=stereo(i,this.width),eq=fx.eq?.[i]??[];
-      ch.chorus=fx.wide?.includes(i)?ch.chorus??chorus(this.rate):null;
+      const widen=fx.lush?.includes(i)?dimension:fx.wide?.includes(i)?chorus:null;
+      if(ch.widen!==widen){ch.widen=widen;ch.chorus=widen?.(this.rate)??null}
       ch.volume=envelope(fx.automation?.[i],this.rate);
       ch.targetL=l*(levels[i]??0); ch.targetR=r*(levels[i]??0);
       if(initial){ch.l=ch.targetL;ch.r=ch.targetR}
@@ -206,6 +213,11 @@ export class Mixer{
         this.power+=(power-this.power)*(power>this.power?this.attenuate:this.recover);
         if((now&15)===0)this.gain+=.025*(cap(.268/Math.sqrt(this.power+.0001),.32,1.72)-this.gain);
         l*=this.gain;r*=this.gain;
+      }
+      if(this.rides.length){
+        while(this.rides[this.ride+1]?.[0]<=now)this.ride++;
+        this.rideGain+=this.slew*(this.rides[this.ride][1]-this.rideGain);
+        l*=this.rideGain;r*=this.rideGain;
       }
       // Preserve authored stops even when a delay or room tail would
       // otherwise play through them. Fade before the cut and file end.

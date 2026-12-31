@@ -7,7 +7,7 @@ import {setKit} from './drum-kit.js';
 import {phraseMenu} from './phrase-menu.js';
 import {activeBank,recordings} from './zones.js';
 import {zoneEditor} from './zone-editor.js';
-import {canUseInstrument,resetPartVoice,setInstrument,instruments} from './parts.js';
+import {canUseInstrument,resetPartVoice,setInstrument,instruments,wideParts} from './parts.js';
 import {kickNames,drumPart,setKick} from './kick.js';
 import {renderTrack} from './synth.js';
 import {previewTone,playPreview} from './tone-preview.js';
@@ -79,7 +79,7 @@ let group=0, chartSet=[], batch=[], batchIndex=-1;
 const sampleCache=new Map();
 const groupNames=['すべて','主旋律','管弦楽','電子音','リズム'];
 const groups=[[0,5,10,9,6,11,12,18,1,7,14,13,16,15,4,21,22,19,23,2,3,8,17,20],[0,5,10,9,6,18],[1,7,14,13,11,16,15],[4,12,21,22,19,23],[2,3,8,17,20]];
-const defaultFx=()=>({width:110,reverb:19,delay:12,sidechain:32,master:true,compress:true,eq:tracks.map(()=>[0,0,0])});
+const defaultFx=()=>({width:110,reverb:19,delay:12,sidechain:32,...styles[project.config.genre]?.fx,master:true,compress:true,eq:tracks.map(()=>[0,0,0])});
 const toneGroup=id=>instruments[id]?.group??'基本の楽器';
 const toneOptions=['default',...Object.keys(instruments)].map(id=>({
   id,label:instruments[id]?.label??'既定の音色',hear:'hear'+id[0].toUpperCase()+id.slice(1)
@@ -87,9 +87,11 @@ const toneOptions=['default',...Object.keys(instruments)].map(id=>({
 let kicks=[];
 function mixSettings(){
   const automation=timedAutomation(project.config,song);
-  const wide=Object.keys(project.config.instruments??{}).filter(i=>project.config.instruments[i]==='supersaw'&&+i<partCount(project.config)).map(Number);
-  if(!project.fx&&!project.config.pro)return automation||wide.length?{automation,wide}:undefined;
-  return {...(project.fx??defaultFx()),automation,wide,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
+  const {wide,lush}=wideParts(project.config,partCount(project.config));
+  if(!project.fx&&!project.config.pro)return automation||wide.length||lush.length?{automation,wide,lush}:undefined;
+  const contrast=styles[project.config.genre]?.contrast;
+  const rides=contrast&&song.sections.map(s=>[secondsAt(song,s.start*4),contrast[s.name]??0]);
+  return {...(project.fx??defaultFx()),rides,automation,wide,lush,bpm:project.config.bpm,stops:(song.stops??[]).map(s=>[secondsAt(song,s.beat),secondsAt(song,s.beat+s.beats)]),kicks:levelsFor(project)[3]?kicks:[]};
 }
 const activeSamples=()=>activeBank(project,sampleCache);
 function fresh(){
@@ -100,7 +102,11 @@ function fresh(){
     return {project:proposed,song:compose(proposed.config)};
   },[motifOf(song),...history]);
   write('motifs',[motif,...history].slice(0,12));
-  if(project.samples)p.samples=clone(project.samples);
+  if(project.samples){
+    p.samples=clone(project.samples);
+    // A recording kept on a part takes precedence over the genre's patch.
+    for(const i of Object.keys(p.samples)){setInstrument(p.config,+i);setKick(p.config,+i)}
+  }
   if(project.fx)p.fx=clone(project.fx);
   return p;
 }
@@ -605,7 +611,7 @@ $('rename').onclick=()=>{
   };
 };
 $('guide').onclick=()=>showDialog('スタジオの使い方',
-  '<p><strong>音ゲー向けの曲を作る</strong>13ジャンルと4種類のプリセットを選べます。「個性・曲展開」で8つの個性を調整し、転調やテンポ変化などを選びます。ドロップの1小節前から勢いが変わる瞬間を試聴できます。</p>'+
+  '<p><strong>音ゲー向けの曲を作る</strong>14ジャンルと4種類のプリセットを選べます。「個性・曲展開」で8つの個性を調整し、転調やテンポ変化などを選びます。ドロップの1小節前から勢いが変わる瞬間を試聴できます。</p>'+
   '<p><strong>曲を作る</strong>ジャンルを選ぶと、おすすめのテンポやキーが入ります。ムードや複雑さを調整し、「曲を生成」を押すと新しい曲が再生されます。</p>'+
   '<p><strong>同じ曲の音数を変える</strong>音ゲーでは「多め」でバイオリン、シンセ、弦楽合奏、パーカッションを追加します。「密集」で9パートの刻みが増え、「フル」では最大24パートを使い分けます。「標準」に戻すと元の5パートで再生できます。</p>'+
   '<p><strong>パートを変える</strong>各トラックの '+ico('reroll')+' で、そのパートだけ再生成します。スピーカーで消音、「ミキサー」で音量調整やソロ再生ができます。</p>'+

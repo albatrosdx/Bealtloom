@@ -16,7 +16,12 @@ export const styles={
   dnb:row('Drum & Bass','artcore',174,7,true,'intense',8,[9,5,6,9,7,6,4,5],'跳ねるブレイクビーツと低音'),
   neuro:row('Neurofunk','hitech',176,6,true,'dark',9,[8,5,5,10,8,8,2,8],'変則的に動く硬質なベース'),
   breakcore:row('Breakcore','hitech',224,8,true,'intense',10,[10,6,5,8,10,10,4,9],'細切れのドラムと変拍のアクセント'),
-  kawaii:row('Kawaii Future Bass','happy',158,0,false,'bright',7,[7,5,9,6,6,5,2,2],'きらめく高音とキュートな電子音')
+  kawaii:row('Kawaii Future Bass','happy',158,0,false,'bright',7,[7,5,9,6,6,5,2,2],'きらめく高音とキュートな電子音'),
+  trancecore:{...row('Trancecore','happy',175,9,true,'wistful',8,[9,9,9,7,7,7,6,5],'重なるスーパーソウと和楽器の高揚感'),
+    // Starting patches by part, and moves left off for a steady dance tempo.
+    patches:{0:'hypersaw',1:'hypersaw',2:'hyperbass',4:'koto',5:'shakuhachi',6:'hypersaw',12:'hypersaw',22:'hypersaw'},kick:'core',fx:{sidechain:52,reverb:14,delay:9},
+    // Mix level in dB outside the refrain, applied after the master leveller.
+    contrast:{Intro:-2.5,Verse:-3,Build:-3,Break:-4,Outro:-2.5},steady:['tempo','tuplets']}
 };
 export const themes={
   boss:['ラスボス曲','gothic',[10,10,9,10,10,10,8,10]],
@@ -28,7 +33,7 @@ export function settings(genre,theme){
   const s=styles[genre], p=theme?personality(themes[theme][2]):{...s.personality};
   const ballad=theme==='tears';
   const active=Object.fromEntries(Object.keys(moves).map(k=>[k,
-    !(['tempo','tuplets','finish','stop'].includes(k)&&(ballad||p.drama<6))]));
+    !s.steady?.includes(k)&&!(['tempo','tuplets','finish','stop'].includes(k)&&(ballad||p.drama<6))]));
   return {genre,pro:true,layers:3,bpm:ballad?144:s.bpm,key:s.key,minor:s.minor,mood:s.mood,complexity:ballad?6:s.complexity,personality:p,moves:active};
 }
 export const coverFor=genre=>(styles[genre]?.base??genre)+'.webp';

@@ -1,5 +1,7 @@
 import {styles,settings,stageNames,extraIds} from './styles.js';
 import {msAt} from './time.js';
+import {setInstrument} from './parts.js';
+import {setKick} from './kick.js';
 export const arcadeGenres=['artcore','happy','hitech'];
 export const isArcade=genre=>Object.hasOwn(styles,genre);
 export const genres={...Object.fromEntries(Object.entries(styles).map(([k,v])=>[k,v.label])),artcore:'Artcore',happy:'Happy HC',hitech:'Hi-Tech',lofi:'Lo-Fi',edm:'EDM',chip:'8-bit'};
@@ -29,6 +31,12 @@ export const partCount=config=>isArcade(config.genre)&&config.layers>0?(config.l
 const volumes=[86,72,72,80,71];
 // Leave room for the existing lead and keep each style's signature voice forward.
 const layerLevels={artcore:[86,65,72,70],happy:[67,67,66,64],hitech:[62,68,64,72]};
+// Give newly created slots the genre's own patches. Existing slots keep theirs.
+function patch(config,i){
+  const style=styles[config.genre];
+  if(style.patches?.[i])setInstrument(config,i,style.patches[i]);
+  if(i===3&&style.kick)setKick(config,i,style.kick);
+}
 // Keep the individual takes and mixer values while trying a smaller
 // arrangement. A saved project from the five-track editor stays playable.
 export function withLayers(project,layers){
@@ -41,6 +49,7 @@ export function withLayers(project,layers){
     p.volumes.push(i<9?layerLevels[styles[p.config.genre].base][i-baseCount]:[70,85,60,59,69,75,64,60,76,79,58,72,65,52,54][i-9]);
     p.muted.push(false);
     p.config.variations.push(0);
+    patch(p.config,i);
   }
   if(p.solo>=count)p.solo=-1;
   return p;
@@ -74,6 +83,7 @@ export function createProject(draft,previous=''){
   do{title=rand(words[draft.genre]??words[styles[draft.genre].base])+' '+rand(words[draft.mood])}while(title===previous);
   const config={...structuredClone(draft),seed:rnd(1,0x7fffffff),variations:[0,0,0,0,0]};
   const base={config,title,volumes:volumes.slice(0,baseCount),muted:Array(baseCount).fill(false),solo:-1};
+  if(isArcade(config.genre))for(let i=0;i<baseCount;i++)patch(config,i);
   return isArcade(config.genre)?withLayers(base,draft.layers??1):base;
 }
 export function demo(){

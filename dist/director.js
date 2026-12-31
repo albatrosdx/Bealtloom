@@ -19,7 +19,8 @@ const profiles={
   dnb: [[5,6],[8,6,5,10,13,12,22,19],[0,10],[4,12],[0,3,6,10,13]],
   neuro: [[6,19],[19,6,9,23,8,16,21,14],[0,10,15],[4,12],[0,1,3,6,9,10,13]],
   breakcore: [[10,19],[19,8,10,9,6,15,23,5],[0,3,6,7,10,13],[4,9,12,14],[0,3,7,10,12,15]],
-  kawaii: [[15,21],[15,21,10,12,22,8,13,5],[0,5,7,11,14],[8,14],[0,3,6,9,11,14]]
+  kawaii: [[15,21],[15,21,10,12,22,8,13,5],[0,5,7,11,14],[8,14],[0,3,6,9,11,14]],
+  trancecore: [[10,18],[12,10,18,5,22,17,11,7],[0,4,8,12],[4,12],[2,6,10,14]]
 };
 const stepsByLength={
   // Half-time entrance, recovery and final acceleration, in bars.
@@ -73,11 +74,12 @@ function chooseParts(b){
   const ornament=solo?feature:dialog?reply:undefined;
   const core=solo?[feature,1,2,3]:quiet?[0,1,feature]:open?[0,1,2,3]:[0,1,2,3,4];
   if(ornament!==undefined)core.push(ornament);
+  if(b.genre==='trancecore'&&!quiet&&!solo)core.push(12,6,22,...(open||b.verse?[4,10,17,18]:[]));
   let target=quiet?3+Number(i>0)+Number(i>=section.bars/2):solo?4:
     last?9:climax?Math.round(16+p.density*5+p.boss*3):
     drop?Math.round(10+p.density*6+p.scale*2+2*Number(finale)+2*Number(fill)):
     build?Math.round(6+intensity*7+p.density*3):
-    open?Math.round(5+phase*4+p.scale*2):Math.round(7+p.density*3+intensity*2);
+    open?Math.round((b.genre==='trancecore'?10:5+phase*4)+p.scale*2):Math.round(7+p.density*3+intensity*2);
   const rank=all.map(k=>{
     const index=priority.indexOf(k);
     const bias=(acoustic.has(k)?1:-1)*(p.acoustic-.5)*.9+
@@ -106,10 +108,11 @@ function writeKit(b,r,play){
   if(genre==='speedcore'&&(i%4===2||climax))kick.push(6,14);
   if(genre==='neuro'&&i%4===2)kick=[0,7,10];
   if(chops&&i%2)kick=[0,2,5,9,10,13,15];
-  if(i%2&&r()<.55&&genre!=='speedcore')kick.push(r()<.5?7:15);
-  if(fill&&p.speed>.48&&genre!=='dnb')kick.push(14);
+  const steady=genre==='trancecore';
+  if(i%2&&r()<.55&&genre!=='speedcore'&&!steady)kick.push(r()<.5?7:15);
+  if(fill&&p.speed>.48&&genre!=='dnb'&&!steady)kick.push(14);
   for(const s of clean(kick))play(3,s,1.2,36,(s%4 ? .81:.95)+r()*.04);
-  const clap=half||genre==='happy';
+  const clap=half||genre==='happy'||steady;
   for(const s of back)play(3,s,1.3,clap?39:38,.83+r()*.08);
   if(chops||genre==='dnb'||genre==='neuro'||genre==='artcore'){
     for(const s of chops?[1,3,5,7,9,11,13,15]:[7,9,13]){
@@ -126,6 +129,10 @@ function writeKit(b,r,play){
     const burst=grid((chops||climax)&&!fast?8:4,4,12);
     burst.forEach((s,j)=>play(3,s,.32,j%2?45:38,.39+.42*j/burst.length));
   }
+  if(steady&&drop){
+    for(const s of [2,6,10,14])play(3,s,1.6,46,.62);
+    if(!crash&&i%2===0)play(3,0,6,49,.5);
+  }
   if(crash)play(3,0,6,49,drop ? .6:.42,crash.riser?{riser:crash.riser}:{});
 }
 
@@ -136,7 +143,8 @@ function writeBass(b,r,play){
   if(genre==='neuro'&&i%2)steps=[0,2,3,5,8,10,11,14,15];
   if(genre==='wa'&&i%2)steps=[0,3,6,10,12,14];
   if(p.speed<.23)steps=steps.filter((s,j)=>j%2===0||s%4===0);
-  if(fill||climax||p.bass>.81&&i%2)steps=clean([...steps,10,13,14,15]);
+  if(genre==='trancecore'&&b.drop)steps=[2,3,6,7,10,11,14,15];
+  else if(fill||climax||p.bass>.81&&i%2)steps=clean([...steps,10,13,14,15]);
   for(const [j,s] of steps.entries()){
     const octave=j&&s%4!==0&&r()<.18+p.speed*.22;
     const pitch=chord(j&&s===14&&r()<.5?4:0,38)+(octave?12:0);
@@ -165,6 +173,40 @@ function writeDialog(b,r,play){
     const n=reply===17?[36,48,43,36][j]:voice(degree(root+answer[j]),reply===9?64:72);
     play(reply,s,[2.6,.85,1.65,1.8][j],n,.75+r()*.1);
   });
+}
+
+// A trance refrain rests on long, wide chords. Alternate a full-bar swell
+// with a tied, syncopated pulse; the stack above it follows the melody.
+const walls=[[0,6,12],[0,3,6,10,12],[0,6,12],[0,3,6,8,11,14]];
+function writeWall(b,melody,r,play){
+  const {i,phase,build,drop,degree,root,take}=b;
+  const gate=b.stop?12:16;
+  const times=build?(phase<.5?[0]:phase<1?[0,8]:[0,4,8,10]):walls[mod(i+take(1,2)*2,4)];
+  times.forEach((s,j)=>{
+    const gap=(times[j+1]??gate)-s,len=gap*(times.length>1?.8:.97);
+    // Two octaves in open position: weight below, then a bright upper triad.
+    const bottom=voice(degree(root),55);
+    for(const [d,v] of [[0,.5],[4,.46],[7,.48],[9,.46],[11,.44],[14,.42]])
+      play(1,s,len,bottom+degree(root+d)-degree(root),v+r()*.03);
+  });
+  if(build)for(const d of [0,2,4])play(12,0,gate*.97,voice(degree(root+d),67),.44);
+  else for(const {s,len,note,under} of melody){
+    play(12,s,len,note-12,.62);
+    // Save the top octave for the refrain so it opens above the verse.
+    if(drop)play(12,s,len,note+12,.5);
+    if(len>=1.5&&under!==undefined)play(12,s,len,under,.5);
+  }
+  // A held bed fills the gaps between pulses while sixteenth gates add motion.
+  for(const d of [0,2,4])play(22,0,gate*.98,voice(degree(root+d),64),.46);
+  if(!build||phase>.5){
+    const order=[[0,2,4,7],[7,4,2,4],[0,4,7,4],[4,7,9,7]][take(6,4)];
+    for(let s=0;s<gate;s++){
+      if(s%4===0)continue;
+      const n=voice(degree(root),69)+degree(root+order[s%4])-degree(root);
+      play(6,s,.6,n,s%4===2?.6:.5);
+      if(drop&&s%4===2)play(6,s,.9,n+12,.5);
+    }
+  }
 }
 
 // Theme quoting uses relative scale degrees, so a quotation also follows
@@ -228,25 +270,32 @@ export function direct(c){
       const root=roots[bar],chord=(offset,center)=>voice(degree(root+offset),center);
       const rows=measures[bar];
       const crash=rows.find(e=>e.track===3&&e.note===49);
-      const b={genre,bar,beat,i,p,number,profile,priority:profile[1],seed,quiet,open,drop,
+      const b={genre,bar,beat,i,p,number,profile,priority:profile[1],seed,quiet,open,drop,verse,
         build,intensity,phase,solo,dialog,feature,reply,fill,section,finale,climax,last,
         fast:c.bpm>=245,stop,degree,root,chord,crash,take,moves,entrance,unheard};
-      const parts=chooseParts(b);
+      // The saw stack and groove run from the first bar. Keep the violin slot
+      // out of the opening, where its counterline would compete with the hook.
+      const full=genre==='trancecore';
+      const parts=chooseParts(b).filter(k=>!full||!open||k!==5);
       for(const k of parts)unheard.delete(k);
       if(solo)solos.push({beat,beats:4,track:feature});
       const level=quiet ? .68:solo ? .79:build ? .7+.28*phase:open ? .88:drop?1:.87;
       const voices=new Set(parts);
+      const wall=full&&!solo&&!last&&!quiet;
       const tune=bar>=finalBar?shift:0;
       const trim=1/Math.sqrt(1+Math.max(0,parts.length-9)*.09);
       const emphasis=k=>{
         if(solo&&k===feature||dialog&&k===reply)return 1.1;
         if(k===0)return .86+p.hook*.26;
-        if(k===2)return .69+p.bass*.51;
-        if(k===3)return .91+p.speed*.08;
+        if(k===2)return (.69+p.bass*.51)*(wall?1.15:1);
+        if(k===3)return (.91+p.speed*.08)*(wall?1.15:1);
         if(k===17||k===20)return trim*(.55+p.bass*.36+p.boss*.26);
         const foreground=profile[1].slice(0,3).includes(k)?1.05:.77;
         const timbre=acoustic.has(k)?p.acoustic:1-p.acoustic;
-        return trim*foreground*(.57+timbre*.56)*(grand.has(k) ? .7+.44*p.scale:1)*(heavy.has(k) ? .82+.36*p.boss:1);
+        // Leave the refrain to the saw stack, with the soloists just behind it.
+        if(wall&&[1,6,12,22].includes(k))return {1:1.9,6:1.9,12:1.95,22:1.65}[k];
+        const room=wall&&!profile[1].slice(0,4).includes(k) ? .5:wall?.75:1;
+        return room*trim*foreground*(.57+timbre*.56)*(grand.has(k) ? .7+.44*p.scale:1)*(heavy.has(k) ? .82+.36*p.boss:1);
       };
       const levels=series(number,k=>emphasis(k)*(.96+instruments[k]()*0.08));
       function play(track,s,len,note,v,extra={}){
@@ -277,6 +326,7 @@ export function direct(c){
       if(p.hook>.8&&!open&&!build&&!recall&&i%2&&phrase.length>6){
         lead=phrase.filter((e,j)=>j%3!==2||e.s%4===0);
       }
+      const melody=[];
       for(const [j,e] of lead.entries()){
         if(dialog&&e.s>=8)continue;
         const s=moves.tuplets?e.s:Math.round(e.s);
@@ -287,12 +337,14 @@ export function direct(c){
         }
         let gate=(lead[j+1]?.s??16)-s;
         if(dialog)gate=Math.min(8-s,gate);
-        const len=Math.min(e.length*4+(p.hook>.75 ? .26:0),gate*.97);
+        const len=Math.min(e.length*4+(p.hook>.75 ? .26:0),gate*(wall ? .86:.97));
         play(0,s,len,n,e.velocity*(j===0?1.03:.98));
+        // A diatonic third below the melody, inside the current key.
+        if(wall)melody.push({s,len,note:n,under:degree(find(n)-2)+n-degree(find(n))});
       }
       for(const e of rows){
         const k=e.track;
-        if(!k||!voices.has(k)||dialog&&k===reply||customKit&&(k===2||k===3)||tuplet&&k===4&&e.s>=8)continue;
+        if(!k||!voices.has(k)||wall&&(k===1||k===6)||dialog&&k===reply||customKit&&(k===2||k===3)||tuplet&&k===4&&e.s>=8)continue;
         if(k===4&&p.speed<.44&&Math.round(e.s)%2===1)continue;
         if(k===4&&tuplet&&e.s+e.length*4>8)continue;
         if(k===4&&climax&&!tuplet)continue;
@@ -307,6 +359,7 @@ export function direct(c){
         play(2,12,3.5,chord(0,39),.77);
         for(const s of [12,13,14,15])play(3,s,.66,38,.57+(s-12)*.1);
       }
+      if(wall)writeWall(b,melody,instruments[1],play);
       if(dialog)writeDialog(b,instruments[reply],play);
       if(tuplet){
         const count=tuplets[((tupletIndex++)+bend)%3],span=8/count;
@@ -319,7 +372,7 @@ export function direct(c){
         grid(run).forEach((s,j)=>play(4,s,12/run,chord([0,2,4,7][mod(j+take(4,4),4)],j%4<2?67:76),.53+.05*instruments[4]()));
       }
       for(const k of parts){
-        if(k<9||dialog&&k===reply)continue;
+        if(k<9||dialog&&k===reply||wall&&(k===12||k===22))continue;
         writeColors(b,k,instruments[k],play);
       }
     }

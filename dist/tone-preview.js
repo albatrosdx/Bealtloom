@@ -1,4 +1,5 @@
 import {chorus} from './chorus.js';
+import {dimension} from './hypersaw.js';
 import {playbackEvents} from './time.js';
 import {renderTrack} from './synth.js';
 import {setInstrument} from './parts.js';
@@ -14,14 +15,14 @@ export function previewTone(player,config,song,index,tone,done){
   }));
   const c={...config,instruments:{...config.instruments}};
   setInstrument(c,index,tone);
-  return playPreview(player,renderTrack(c,phrase,index,rate,4*rate),rate,done,tone==='supersaw');
+  return playPreview(player,renderTrack(c,phrase,index,rate,4*rate),rate,done,{supersaw:chorus,hypersaw:dimension}[tone]);
 }
 
-export function playPreview(player,data,rate,done,wide=false){
+export function playPreview(player,data,rate,done,wide){
   player.unlock();
   player.pause();
   const ctx=player.ctx,source=ctx.createBufferSource(),level=ctx.createGain();
-  const side=wide?chorus(rate):null;
+  const side=wide?wide(rate):null;
   source.buffer=ctx.createBuffer(wide?2:1,data.length,rate);
   const left=source.buffer.getChannelData(0),right=wide?source.buffer.getChannelData(1):left;
   let power=0,peak=0;

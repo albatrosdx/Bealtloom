@@ -41,7 +41,7 @@ test('all genres have distinct grooves and complete, valid 24-voice orchestratio
     assert.ok(Math.max(...layers.map(l=>l.size))>=16);
     grooves.add(JSON.stringify([notes(s,3),notes(s,2)]));
   }
-  assert.equal(grooves.size,13);
+  assert.equal(grooves.size,Object.keys(styles).length);
 });
 
 test('quarter-note clock follows section entrances and exact PCM length at all lengths',()=>{

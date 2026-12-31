@@ -1,4 +1,4 @@
-export const kickNames={punch:'パンチ',deep:'ディープ',trance:'トランス'};
+export const kickNames={punch:'パンチ',deep:'ディープ',trance:'トランス',core:'ハードコア'};
 export const drumPart=(c,i)=>(c.copies?.[i]?.voice??i)===3;
 
 export function setKick(c,i,tone){
@@ -15,10 +15,10 @@ export function setKick(c,i,tone){
 // so swapping kick never changes the sample chosen for a hat, snare or riser.
 export function kickPlayer(tone,events,rate,spb){
   if(!tone)return;
-  const deep=tone==='deep',hard=tone==='trance';
-  const duration=deep?.55:hard?.31:.19;
+  const core=tone==='core',deep=tone==='deep',hard=tone==='trance'||core;
+  const duration=core?.34:deep?.55:hard?.31:.19;
   const pcm=new Float32Array(Math.round(duration*rate));
-  const base=deep?44:hard?51:66,drive=deep?.32:hard?2.45:.83;
+  const base=core?56:deep?44:hard?51:66,drive=core?3.4:deep?.32:hard?2.45:.83;
   let phase=0,dc=0,seed=321,air=0;
   for(let i=0;i<pcm.length;i++){
     const t=i/rate;
@@ -31,8 +31,8 @@ export function kickPlayer(tone,events,rate,spb){
     const shell=Math.sin(phase)+(deep?.18:.11)*Math.sin(phase*2)*Math.exp(-t*9);
     const body=Math.tanh(shell*drive)/Math.tanh(drive);
     const click=snap*((noise-air)*.62+.42*Math.sin(4*phase));
-    const env=Math.exp(-t/(deep?.158:hard?.106:.057));
-    const x=(deep?.42:hard?.49:.61)*(body*env+(deep?.32:1)*click);
+    const env=Math.exp(-t/(core?.165:deep?.158:hard?.106:.057));
+    const x=(core?.54:deep?.42:hard?.49:.61)*(body*env+(deep?.32:1)*click);
     dc+=54/rate*(x-dc);
     pcm[i]=(x-dc)*Math.min(1,t/.00063,(duration-t)/.024);
   }
